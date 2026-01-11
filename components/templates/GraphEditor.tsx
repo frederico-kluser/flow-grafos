@@ -44,6 +44,9 @@ export const GraphEditor: React.FC = () => {
   const { transform, pan, zoom, reset, setTransform } = useViewport();
   const { isDark, toggleTheme } = useTheme();
   
+  // Local Preference State
+  const [customBgColor, setCustomBgColor] = useState<string | null>(null);
+
   // New Validation Hook
   const { isValid: canRunSimulation, validationErrors, invalidNodeIds } = useGraphValidation(nodes, edges);
 
@@ -343,7 +346,11 @@ export const GraphEditor: React.FC = () => {
       onContextMenu={(e) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, worldPos: screenToWorld({ x: e.clientX, y: e.clientY }, transform), type: 'canvas' }); setConnectionDraft(null); }}
       tabIndex={0}
     >
-      <BackgroundGrid transform={transform} isDark={isDark} />
+      <BackgroundGrid 
+        transform={transform} 
+        isDark={isDark} 
+        customColor={customBgColor} 
+      />
 
       <div
         className="absolute top-0 left-0 w-full h-full origin-top-left"
@@ -444,13 +451,10 @@ export const GraphEditor: React.FC = () => {
         />
       )}
 
-      {/* Top Toolbar Molecule */}
-      <GraphToolbar 
-        onUpload={handleUpload} 
-        onDownload={handleDownload} 
-      />
+      {/* Top Toolbar Molecule (Just Instructions now) */}
+      <GraphToolbar />
 
-      {/* Floating Controls Molecule */}
+      {/* Floating Controls Molecule (Contains Settings, Play, History, Zoom) */}
       <GraphControls 
         isDark={isDark}
         toggleTheme={toggleTheme}
@@ -466,6 +470,12 @@ export const GraphEditor: React.FC = () => {
         onZoomOut={() => zoom(-0.1)}
         onResetView={reset}
         getNodeLabel={(id) => nodes.find(n => n.id === id)?.label || 'Unknown'}
+        
+        /* New props passed to Settings Panel via Controls */
+        onUpload={handleUpload} 
+        onDownload={handleDownload} 
+        currentBgColor={customBgColor}
+        onBgColorChange={setCustomBgColor}
       />
     </div>
   );
