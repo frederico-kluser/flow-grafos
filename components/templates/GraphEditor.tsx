@@ -24,7 +24,6 @@ import { GraphNode } from '../organisms/GraphNode';
 import { Edge } from '../molecules/Edge';
 import { ContextMenu } from '../organisms/ContextMenu';
 import { EditNodeModal } from '../organisms/EditNodeModal';
-// GraphToolbar removed
 import { GraphControls } from '../molecules/GraphControls';
 
 export const GraphEditor: React.FC = () => {
@@ -535,8 +534,6 @@ export const GraphEditor: React.FC = () => {
           onSave={(id, l, t) => { const def = BLOCK_REGISTRY[t]; updateNodeData(id, { label: l, type: t, inputs: def?.connectors.left, outputs: def?.connectors.right }); }}
         />
       )}
-
-      {/* GraphToolbar REMOVED */}
 
       <GraphControls 
         isDark={isDark}

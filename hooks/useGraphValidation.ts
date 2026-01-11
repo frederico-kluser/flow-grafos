@@ -23,6 +23,10 @@ export const useGraphValidation = (nodes: NodeData[], edges: EdgeData[]) => {
     nodes.forEach(node => {
       // Logic: If a node expects inputs (inputs > 0) but has no incoming edges, it is invalid.
       // Triggers usually have inputs: 0, so they are valid roots.
+
+      // Mind Map nodes are structural/brainstorming and do not require strict flow execution parents.
+      if (node.type === 'mindmap_node') return;
+
       if (node.inputs > 0 && !connectedTargets.has(node.id)) {
         errors.push({ id: node.id, message: "Missing input connection" });
       }
