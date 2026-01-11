@@ -1,65 +1,93 @@
 import { Play, Zap, Split, Webhook, Database, Brain, CircleDot } from 'lucide-react';
-import { BlockBuilder } from '../utils/BlockBuilder';
+import { createBlockDefinition } from '../utils/block-factory';
 import { BlockDefinition } from '../types';
 
 /**
  * --- BLOCK REGISTRY ---
- * Define all available block types here using the BlockBuilder.
+ * Definição declarativa e funcional de todos os blocos disponíveis.
  */
 
 // --- FLOW MODE BLOCKS ---
 
-const triggerBlock = new BlockBuilder('trigger', 'Start Trigger')
-  .setGroup('Triggers', '#FF6D5A', Play)
-  .setInputs(0)
-  .setOutputs(1)
-  .setMode('flow')
-  .build();
+const triggerBlock = createBlockDefinition({
+  type: 'trigger',
+  label: 'Start Trigger',
+  group: 'Triggers',
+  color: '#FF6D5A',
+  icon: Play,
+  mode: 'flow',
+  inputs: 0,
+  outputs: 1
+});
 
-const actionBlock = new BlockBuilder('action', 'Send Email')
-  .setGroup('Actions', '#0DA5B8', Zap)
-  .setInputs(1)
-  .setOutputs(1)
-  .setMode('flow')
-  .build();
+const actionBlock = createBlockDefinition({
+  type: 'action',
+  label: 'Send Email',
+  group: 'Actions',
+  color: '#0DA5B8',
+  icon: Zap,
+  mode: 'flow',
+  inputs: 1,
+  outputs: 1
+});
 
-const conditionBlock = new BlockBuilder('condition', 'If / Else')
-  .setGroup('Logic', '#9B59B6', Split)
-  .setInputs(1)
-  .setOutputs(2)
-  .setMode('flow')
-  .build();
+const conditionBlock = createBlockDefinition({
+  type: 'condition',
+  label: 'If / Else',
+  group: 'Logic',
+  color: '#9B59B6',
+  icon: Split,
+  mode: 'flow',
+  inputs: 1,
+  outputs: 2
+});
 
-const webhookBlock = new BlockBuilder('webhook', 'Webhook')
-  .setGroup('Integrations', '#8E44AD', Webhook)
-  .setInputs(0)
-  .setOutputs(1)
-  .setMode('flow')
-  .build();
+const webhookBlock = createBlockDefinition({
+  type: 'webhook',
+  label: 'Webhook',
+  group: 'Integrations',
+  color: '#8E44AD',
+  icon: Webhook,
+  mode: 'flow',
+  inputs: 0,
+  outputs: 1
+});
 
-const aiBlock = new BlockBuilder('ai', 'AI Generate')
-  .setGroup('Intelligence', '#E91E63', Brain)
-  .setInputs(1)
-  .setOutputs(1)
-  .setMode('flow')
-  .build();
+const aiBlock = createBlockDefinition({
+  type: 'ai',
+  label: 'AI Generate',
+  group: 'Intelligence',
+  color: '#E91E63',
+  icon: Brain,
+  mode: 'flow',
+  inputs: 1,
+  outputs: 1
+});
 
-const dbBlock = new BlockBuilder('database', 'Save to DB')
-  .setGroup('Data', '#27AE60', Database)
-  .setInputs(1)
-  .setOutputs(1)
-  .setMode('flow')
-  .build();
+const dbBlock = createBlockDefinition({
+  type: 'database',
+  label: 'Save to DB',
+  group: 'Data',
+  color: '#27AE60',
+  icon: Database,
+  mode: 'flow',
+  inputs: 1,
+  outputs: 1
+});
 
 // --- MIND MAP MODE BLOCK ---
 
-const mindMapBlock = new BlockBuilder('mindmap_node', 'Topic')
-  .setGroup('Mind Map', '#6366f1', CircleDot) // Indigo color
-  .setOmniDirectional(true) // Enable Top, Bottom, Left, Right
-  .setMode('mindmap')
-  .build();
+const mindMapBlock = createBlockDefinition({
+  type: 'mindmap_node',
+  label: 'Topic',
+  group: 'Mind Map',
+  color: '#6366f1',
+  icon: CircleDot,
+  mode: 'mindmap',
+  isOmniDirectional: true
+});
 
-// Export as a map for O(1) lookups
+// Exportação otimizada para lookup O(1)
 export const BLOCK_REGISTRY: Record<string, BlockDefinition> = {
   [triggerBlock.type]: triggerBlock,
   [actionBlock.type]: actionBlock,
@@ -70,11 +98,12 @@ export const BLOCK_REGISTRY: Record<string, BlockDefinition> = {
   [mindMapBlock.type]: mindMapBlock,
 };
 
-// Export as an array for iteration (menus, etc)
+// Exportação para iteração (menus)
 export const AVAILABLE_BLOCKS = Object.values(BLOCK_REGISTRY);
 
 /**
- * Helper to generate dynamic styles based on the hex color.
+ * Helper puro para gerar estilos dinâmicos baseados em hex.
+ * Mantido como função pura para fácil teste e memoização se necessário.
  */
 export const getThemeStyles = (colorHex: string) => {
   return {
