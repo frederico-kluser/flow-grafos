@@ -26,6 +26,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   // Filter blocks based on current mode
   const filteredBlocks = AVAILABLE_BLOCKS.filter(b => b.mode === mode || b.mode === 'both');
 
+  // If in MindMap mode, we do NOT show the canvas menu for adding nodes (user must use handles)
+  if (mode === 'mindmap' && type === 'canvas') {
+    return null; 
+  }
+
   return (
     <div
       className="fixed z-50 bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 py-1 w-56 animate-in fade-in zoom-in-95 duration-100"
@@ -35,7 +40,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       {type === 'canvas' ? (
         <>
           <div className="px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 mb-1">
-            Add {mode === 'mindmap' ? 'Topic' : 'Node'}
+            Add Node
           </div>
           {filteredBlocks.map((block) => {
             const styles = getThemeStyles(block.theme.color);

@@ -1,32 +1,36 @@
-import React, { memo } from 'react';
-import { Position } from '../../types';
-import { getBezierPath } from '../../utils/getBezierPath';
+import React, { memo, useMemo } from 'react';
+import { Position, EditorMode } from '../../types';
+import { getFlowPath } from '../../utils/calculations/flowPath';
+import { getMindMapPath } from '../../utils/calculations/mindMapPath';
 import { Trash2 } from 'lucide-react';
 
 interface EdgeProps {
   id?: string;
   source: Position;
   target: Position;
+  sourceSide?: 'top'|'bottom'|'left'|'right';
+  targetSide?: 'top'|'bottom'|'left'|'right';
+  mode?: EditorMode;
   isSelected?: boolean;
   isDraft?: boolean;
   enableTransition?: boolean;
   transitionDuration?: number;
-  isExecuting?: boolean; // New prop for animation
+  isExecuting?: boolean;
   onSelect?: (e: React.MouseEvent, id: string) => void;
   onDelete?: (id: string) => void;
 }
 
 /**
  * Renders a SVG path connection.
- * Includes 'animateMotion' for data flow visualization when 'isExecuting' is true.
- *
- * @param {EdgeProps} props - Component props.
- * @returns {JSX.Element} The SVG group.
+ * Selects path algorithm based on Editor Mode.
  */
 export const Edge = memo(({ 
   id, 
   source, 
   target, 
+  sourceSide = 'right',
+  targetSide = 'left',
+  mode = 'flow',
   isSelected, 
   isDraft = false, 
   enableTransition = true, 
@@ -35,7 +39,14 @@ export const Edge = memo(({
   onSelect, 
   onDelete 
 }: EdgeProps) => {
-  const [path, center] = getBezierPath(source, target);
+  
+  // Choose Path Algorithm
+  const [path, center] = useMemo(() => {
+    if (mode === 'mindmap') {
+        return getMindMapPath(source, target, sourceSide, targetSide);
+    }
+    return getFlowPath(source, target);
+  }, [source, target, sourceSide, targetSide, mode]);
 
   const pathStyle: React.CSSProperties = {
     transitionProperty: enableTransition ? 'd, stroke, stroke-width' : 'none',
@@ -55,12 +66,11 @@ export const Edge = memo(({
     );
   }
 
-  // Generate unique ID for the path to reference in animateMotion
   const pathId = `edge-path-${id}`;
 
   return (
     <g className="group pointer-events-auto animate-in fade-in duration-500">
-      {/* Invisible wider stroke for interaction */}
+      {/* Interaction Area */}
       <path
         d={path}
         fill="none"
@@ -71,7 +81,7 @@ export const Edge = memo(({
         onClick={(e) => id && onSelect && onSelect(e, id)}
       />
       
-      {/* Main visual stroke */}
+      {/* Visual Line */}
       <path
         id={pathId}
         d={path}
@@ -87,33 +97,19 @@ export const Edge = memo(({
         }`}
       />
 
-      {/* Particle Flow Animation */}
+      {/* Animation */}
       {isExecuting && (
-        <>
-          <circle r="4" fill="#22C55E">
-            <animateMotion
-              dur="1.5s"
-              repeatCount="indefinite"
-              rotate="auto"
-              calcMode="spline"
-              keySplines="0.4 0 0.2 1"
-            >
-              <mpath href={`#${pathId}`} />
-            </animateMotion>
-          </circle>
-          <circle r="4" fill="#22C55E">
-             <animateMotion
-              dur="1.5s"
-              begin="0.75s"
-              repeatCount="indefinite"
-              rotate="auto"
-              calcMode="spline"
-              keySplines="0.4 0 0.2 1"
-            >
-              <mpath href={`#${pathId}`} />
-            </animateMotion>
-          </circle>
-        </>
+        <circle r="4" fill="#22C55E">
+          <animateMotion
+            dur="1.5s"
+            repeatCount="indefinite"
+            rotate="auto"
+            calcMode="spline"
+            keySplines="0.4 0 0.2 1"
+          >
+            <mpath href={`#${pathId}`} />
+          </animateMotion>
+        </circle>
       )}
 
       {/* Delete Button */}

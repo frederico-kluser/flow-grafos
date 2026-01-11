@@ -137,16 +137,27 @@ export const useGraphState = () => {
 
   /**
    * Adds a new edge if it doesn't already exist. Auto-saves history.
+   * Can accept a Draft object OR a partial EdgeData with explicit sides.
    */
-  const addEdge = useCallback((draft: ConnectionDraft, targetNodeId: string, targetHandleIndex: number) => {
-    if (draft.sourceNodeId === targetNodeId) return;
+  const addEdge = useCallback((draft: ConnectionDraft | Partial<EdgeData>, targetNodeId: string, targetHandleIndex: number) => {
+    const isDraft = 'sourceNodeId' in draft;
+    
+    const sourceId = isDraft ? (draft as ConnectionDraft).sourceNodeId : (draft as EdgeData).source;
+    const sourceIdx = isDraft ? (draft as ConnectionDraft).sourceHandleIndex : (draft as EdgeData).sourceHandle;
+    // Capture side for MindMaps
+    const sourceSide = isDraft ? (draft as ConnectionDraft).sourceSide : (draft as EdgeData).sourceHandleSide;
+    const targetSide = isDraft ? undefined : (draft as EdgeData).targetHandleSide;
+
+    if (sourceId === targetNodeId) return;
 
     const newEdge: EdgeData = {
       id: generateId(),
-      source: draft.sourceNodeId,
-      sourceHandle: draft.sourceHandleIndex,
+      source: sourceId!,
+      sourceHandle: sourceIdx,
+      sourceHandleSide: sourceSide,
       target: targetNodeId,
       targetHandle: targetHandleIndex,
+      targetHandleSide: targetSide // Save if provided
     };
 
     let edgeAdded = false;

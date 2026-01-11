@@ -11,7 +11,7 @@ interface NodeHandleListProps {
   nodeHeight: number;
   isConnecting: boolean;
   connectionDraft: ConnectionDraft | null;
-  onHandleClick: (e: React.MouseEvent, nodeId: string, index: number, type: 'source' | 'target') => void;
+  onHandleClick: (e: React.MouseEvent, nodeId: string, index: number, side: 'top'|'bottom'|'left'|'right') => void;
   isOmniDirectional?: boolean; // If true, all handles are universal
 }
 
@@ -89,36 +89,24 @@ export const NodeHandleList = memo(({
                                   connectionDraft?.sourceHandleIndex === i &&
                                   connectionDraft.sourceSide === side;
 
-        // Visual Mapping: 
-        // Flow Mode: Left=Input(Target), Right=Output(Source)
-        // MindMap Mode: All are Universal
-        let handleType: 'input' | 'output' = 'output'; 
-        if (!isOmniDirectional && side === 'left') handleType = 'input';
-
         return (
           <div 
             key={`${side}-${i}`} 
-            className="absolute z-50"
+            className="absolute z-50 pointer-events-none" // pointer-events-none so wrapper doesn't block, Handle has pointer-events-auto
             style={{ left: `${finalX}px`, top: `${finalY}px` }}
           >
-             <Handle
-                type={handleType}
-                nodeId={nodeId}
-                index={i}
-                isConnecting={isConnecting}
-                isValidTarget={isValidTarget}
-                isConnectionStart={isConnectionStart}
-                onClick={(e, nid, idx) => {
-                    // Normalize the click event to 'source' or 'target' for the parent handler
-                    // In MindMap, we just say 'universal' or treat everything as source/target dynamically
-                    const logicalType = isOmniDirectional ? 'universal' : (side === 'left' ? 'target' : 'source');
-                    // We pass the side info encoded or handle it in parent. 
-                    // To avoid changing Handle signature too much, we pass standard args, 
-                    // but the parent 'GraphNode' wraps this.
-                    // Actually, let's fix Handle click in parent.
-                    onHandleClick(e, nid, idx, logicalType as any); 
-                }}
-              />
+             {/* Handle component needs pointer-events-auto to capture clicks */}
+             <div className="pointer-events-auto">
+                <Handle
+                    side={side}
+                    nodeId={nodeId}
+                    index={i}
+                    isConnecting={isConnecting}
+                    isValidTarget={isValidTarget}
+                    isConnectionStart={isConnectionStart}
+                    onClick={(e, nid, idx, s) => onHandleClick(e, nid, idx, s)}
+                />
+             </div>
           </div>
         );
       })}

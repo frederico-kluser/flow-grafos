@@ -161,7 +161,7 @@ export interface FlowProject {
     createdAt: number;
     lastModified: number;
   };
-  mode?: EditorMode; // Save the mode
+  mode: EditorMode; // REQUIRED: Identifies the pattern (flow vs mindmap)
   viewport: ViewportTransform;
   nodes: NodeData[];
   edges: EdgeData[];
