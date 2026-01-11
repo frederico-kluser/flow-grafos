@@ -9,6 +9,8 @@ export interface Position {
   y: number;
 }
 
+export type EditorMode = 'flow' | 'mindmap';
+
 /**
  * Node types are dynamic strings defined in the registry.
  * Examples: 'trigger', 'action', 'condition'.
@@ -37,11 +39,15 @@ export interface BlockTheme {
 }
 
 /**
- * Configuration for a block's input/output handles.
+ * Configuration for a block's handles on all 4 sides.
+ * For Flow mode, we typically use left (inputs) and right (outputs).
+ * For Mind Map mode, we use all 4.
  */
 export interface ConnectorConfig {
-  inputs: number;
-  outputs: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 /**
@@ -53,6 +59,7 @@ export interface BlockDefinition {
   label: string;
   theme: BlockTheme;
   connectors: ConnectorConfig;
+  mode: EditorMode | 'both'; // Which mode is this block available in?
 }
 
 /**
@@ -72,10 +79,14 @@ export interface NodeData {
   width: number;
   /** Height in pixels (dynamic based on content) */
   height: number;
-  /** Number of input handles */
-  inputs: number;
-  /** Number of output handles */
-  outputs: number;
+  
+  // --- Handles count override ---
+  inputs: number;  // Deprecated conceptually, maps to 'left' in flow
+  outputs: number; // Deprecated conceptually, maps to 'right' in flow
+  
+  // New handle specific counts (optional overrides)
+  handles?: Partial<ConnectorConfig>;
+
   /** arbitrary data storage for node logic */
   data?: Record<string, any>;
   
@@ -101,8 +112,10 @@ export interface EdgeData {
   id: string;
   source: string; // Node ID
   sourceHandle: number; // Index of the handle
+  sourceHandleSide?: 'top'|'bottom'|'left'|'right'; // New: Side tracking
   target: string; // Node ID
   targetHandle: number; // Index of the handle
+  targetHandleSide?: 'top'|'bottom'|'left'|'right'; // New: Side tracking
 }
 
 /**
@@ -114,6 +127,8 @@ export interface ViewportTransform {
   zoom: number;
 }
 
+export type HandleType = 'source' | 'target' | 'universal';
+
 /**
  * Represents a temporary connection being drawn by the user.
  * Supports bidirectional linking (drawing from Input to Output or vice-versa).
@@ -123,13 +138,15 @@ export interface ConnectionDraft {
   sourceNodeId: string;
   /** The index of the handle where the drag started */
   sourceHandleIndex: number;
+  /** The side where the drag started */
+  sourceSide: 'top'|'bottom'|'left'|'right';
   /** The current mouse position in world coordinates */
   currentPosition: Position;
   /** 
    * Indicates if the user started dragging from a 'source' (Output) 
    * or a 'target' (Input) handle.
    */
-  startType: 'source' | 'target'; 
+  startType: HandleType; 
 }
 
 /**
@@ -144,6 +161,7 @@ export interface FlowProject {
     createdAt: number;
     lastModified: number;
   };
+  mode?: EditorMode; // Save the mode
   viewport: ViewportTransform;
   nodes: NodeData[];
   edges: EdgeData[];

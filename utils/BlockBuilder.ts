@@ -1,5 +1,5 @@
 import { LucideIcon } from 'lucide-react';
-import { BlockDefinition, BlockTheme, ConnectorConfig, NodeType } from '../types';
+import { BlockDefinition, BlockTheme, ConnectorConfig, NodeType, EditorMode } from '../types';
 
 /**
  * A Fluent Builder class for constructing Block Definitions.
@@ -11,6 +11,7 @@ export class BlockBuilder {
   private label: string;
   private theme: BlockTheme;
   private connectors: ConnectorConfig;
+  private mode: EditorMode | 'both';
 
   /**
    * Initializes a new BlockBuilder.
@@ -20,6 +21,7 @@ export class BlockBuilder {
   constructor(type: string, defaultLabel: string) {
     this.type = type;
     this.label = defaultLabel;
+    this.mode = 'flow'; // Default to flow
     // Default configuration
     this.theme = {
       name: 'General',
@@ -27,8 +29,10 @@ export class BlockBuilder {
       icon: null as any, // Must be set via setGroup
     };
     this.connectors = {
-      inputs: 1,
-      outputs: 1,
+      left: 1,
+      right: 1,
+      top: 0,
+      bottom: 0
     };
   }
 
@@ -49,25 +53,33 @@ export class BlockBuilder {
     return this;
   }
 
-  /**
-   * Configures the input handles for the block.
-   * 
-   * @param {number} count - Number of input connection points (default 1).
-   * @returns {BlockBuilder} The builder instance for chaining.
-   */
-  setInputs(count: number): this {
-    this.connectors.inputs = Math.max(0, count);
+  setMode(mode: EditorMode | 'both'): this {
+    this.mode = mode;
     return this;
   }
 
   /**
-   * Configures the output handles for the block.
-   * 
-   * @param {number} count - Number of output connection points (default 1).
-   * @returns {BlockBuilder} The builder instance for chaining.
+   * Configures the input (Left) handles for the block.
+   */
+  setInputs(count: number): this {
+    this.connectors.left = Math.max(0, count);
+    return this;
+  }
+
+  /**
+   * Configures the output (Right) handles for the block.
    */
   setOutputs(count: number): this {
-    this.connectors.outputs = Math.max(0, count);
+    this.connectors.right = Math.max(0, count);
+    return this;
+  }
+
+  /**
+   * Configures handles for all sides (Mind Map style)
+   */
+  setOmniDirectional(hasHandles: boolean): this {
+    const count = hasHandles ? 1 : 0;
+    this.connectors = { top: count, bottom: count, left: count, right: count };
     return this;
   }
 
@@ -86,6 +98,7 @@ export class BlockBuilder {
       label: this.label,
       theme: this.theme,
       connectors: this.connectors,
+      mode: this.mode
     };
   }
 }

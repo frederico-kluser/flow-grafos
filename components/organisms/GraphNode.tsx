@@ -7,6 +7,7 @@ import { NodeHandleList } from '../molecules/NodeHandleList';
 import { useGraphState } from '../../hooks/useGraphState';
 import { useNodeResize } from '../../hooks/useNodeResize';
 import { NODE_WIDTH } from '../../utils/layoutConstants';
+import { BLOCK_REGISTRY } from '../../config/blocks';
 
 interface GraphNodeProps {
   node: NodeData;
@@ -17,7 +18,7 @@ interface GraphNodeProps {
   connectionDraft: ConnectionDraft | null;
   onMouseDown: (e: React.MouseEvent, id: string) => void;
   onDoubleClick: (e: React.MouseEvent, node: NodeData) => void;
-  onHandleClick: (e: React.MouseEvent, nodeId: string, handleIndex: number, type: 'source' | 'target') => void;
+  onHandleClick: (e: React.MouseEvent, nodeId: string, handleIndex: number, side: 'top'|'bottom'|'left'|'right') => void;
   onContextMenu: (e: React.MouseEvent, id: string) => void;
 }
 
@@ -37,17 +38,23 @@ export const GraphNode = memo(({
   onContextMenu
 }: GraphNodeProps) => {
   
-  // Connect to global state to update dimensions
   const { updateNodeData } = useGraphState();
-  
-  // Monitor DOM size to ensure edges are drawn to the correct height
-  const nodeRef = useNodeResize(node.id, (id, data) => {
-     updateNodeData(id, data);
-  });
+  const nodeRef = useNodeResize(node.id, (id, data) => { updateNodeData(id, data); });
 
   const isConnecting = !!connectionDraft;
   const hasFooter = node.status !== undefined && node.status !== 'idle';
   const isError = node.badges?.error;
+  
+  // Resolve Block Definition to check mode/config
+  const def = BLOCK_REGISTRY[node.type];
+  // Determine if this is a MindMap node (omni-directional)
+  const isMindMapNode = def?.mode === 'mindmap';
+
+  // Handle Counts: Use overrides if present, otherwise map legacy inputs/outputs
+  const leftCount = node.handles?.left ?? node.inputs ?? 0;
+  const rightCount = node.handles?.right ?? node.outputs ?? 0;
+  const topCount = node.handles?.top ?? 0;
+  const bottomCount = node.handles?.bottom ?? 0;
 
   // --- Dynamic Styling Logic ---
   let containerClasses = `absolute flex flex-col rounded-xl shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_2px_4px_-1px_rgba(0,0,0,0.06)] 
@@ -55,23 +62,15 @@ export const GraphNode = memo(({
     transition-transform ease-[cubic-bezier(0.2,0.8,0.2,1)]
     group `;
 
-  // 1. Background & Border
   if (isError) {
-    // Error State: Light Red background, Red Border
     containerClasses += " bg-red-50 dark:bg-red-900/20 border-2 border-red-500 dark:border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.3)]";
   } else {
-    // Default State: White/Dark Gray background, Gray Border
     containerClasses += " bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700";
   }
 
-  // 2. Selection (Overlay)
-  if (isSelected) {
-    containerClasses += " ring-2 ring-blue-500 shadow-xl z-50";
-  } else if (isDragging) {
-    containerClasses += " z-50";
-  } else {
-    containerClasses += " z-10";
-  }
+  if (isSelected) containerClasses += " ring-2 ring-blue-500 shadow-xl z-50";
+  else if (isDragging) containerClasses += " z-50";
+  else containerClasses += " z-10";
 
   return (
     <div
@@ -79,8 +78,8 @@ export const GraphNode = memo(({
       className={containerClasses}
       style={{
         transform: `translate(${node.position.x}px, ${node.position.y}px)`,
-        width: `${NODE_WIDTH}px`, // Fixed width from constants
-        height: 'auto', // Let content define height, ResizeObserver will catch it
+        width: `${NODE_WIDTH}px`,
+        height: 'auto',
         cursor: isDragging ? 'grabbing' : 'grab',
         transitionDuration: isDragging ? '0ms' : `${transitionDuration}ms`
       }}
@@ -92,20 +91,14 @@ export const GraphNode = memo(({
       {node.badges && (
         <>
           <Badge count={node.badges.count} />
-          {node.badges.error && (
-            <Badge 
-              count={1} 
-              type="error" 
-              title={node.badges.errorMessage || "Error"} 
-            />
-          )}
+          {node.badges.error && <Badge count={1} type="error" title={node.badges.errorMessage || "Error"} />}
         </>
       )}
 
       {/* 1. Header Molecule */}
       <NodeHeader label={node.label} type={node.type} />
 
-      {/* 2. Body Content (Flexible Height) */}
+      {/* 2. Body Content */}
       <div className="p-4 relative min-h-[60px]">
         <div className="space-y-2">
            <div className={`h-2 w-3/4 rounded ${isError ? 'bg-red-200 dark:bg-red-800/50' : 'bg-gray-100 dark:bg-gray-700'}`} />
@@ -121,28 +114,42 @@ export const GraphNode = memo(({
         <div className="absolute inset-0 border-2 border-amber-400 rounded-xl animate-pulse pointer-events-none" />
       )}
 
-      {/* 5. Handles (Inputs) */}
+      {/* --- HANDLES --- */}
+      
+      {/* Left */}
       <NodeHandleList 
-        nodeId={node.id}
-        count={node.inputs}
-        type="input"
-        totalHeight={node.height}
-        hasFooter={hasFooter}
-        isConnecting={isConnecting}
-        connectionDraft={connectionDraft}
-        onHandleClick={onHandleClick}
+        nodeId={node.id} count={leftCount} side="left"
+        nodeWidth={node.width} nodeHeight={node.height}
+        isConnecting={isConnecting} connectionDraft={connectionDraft}
+        isOmniDirectional={isMindMapNode}
+        onHandleClick={(e, nid, idx) => onHandleClick(e, nid, idx, 'left')}
       />
 
-      {/* 6. Handles (Outputs) */}
+      {/* Right */}
       <NodeHandleList 
-        nodeId={node.id}
-        count={node.outputs}
-        type="output"
-        totalHeight={node.height}
-        hasFooter={hasFooter}
-        isConnecting={isConnecting}
-        connectionDraft={connectionDraft}
-        onHandleClick={onHandleClick}
+        nodeId={node.id} count={rightCount} side="right"
+        nodeWidth={node.width} nodeHeight={node.height}
+        isConnecting={isConnecting} connectionDraft={connectionDraft}
+        isOmniDirectional={isMindMapNode}
+        onHandleClick={(e, nid, idx) => onHandleClick(e, nid, idx, 'right')}
+      />
+
+      {/* Top (MindMap only usually) */}
+      <NodeHandleList 
+        nodeId={node.id} count={topCount} side="top"
+        nodeWidth={node.width} nodeHeight={node.height}
+        isConnecting={isConnecting} connectionDraft={connectionDraft}
+        isOmniDirectional={isMindMapNode}
+        onHandleClick={(e, nid, idx) => onHandleClick(e, nid, idx, 'top')}
+      />
+
+      {/* Bottom (MindMap only usually) */}
+      <NodeHandleList 
+        nodeId={node.id} count={bottomCount} side="bottom"
+        nodeWidth={node.width} nodeHeight={node.height}
+        isConnecting={isConnecting} connectionDraft={connectionDraft}
+        isOmniDirectional={isMindMapNode}
+        onHandleClick={(e, nid, idx) => onHandleClick(e, nid, idx, 'bottom')}
       />
 
     </div>
