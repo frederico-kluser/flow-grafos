@@ -1,0 +1,119 @@
+import React from 'react';
+import { Sun, Moon, Play, AlertCircle, Undo2, Redo2, Plus, Minus, Maximize } from 'lucide-react';
+
+interface ValidationError {
+  id: string;
+  message: string;
+}
+
+interface GraphControlsProps {
+  isDark: boolean;
+  toggleTheme: () => void;
+  isSimulating: boolean;
+  canRunSimulation: boolean;
+  toggleSimulation: () => void;
+  validationErrors: ValidationError[];
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onResetView: () => void;
+  getNodeLabel: (id: string) => string;
+}
+
+/**
+ * Floating HUD with Playback, History, and Viewport controls.
+ */
+export const GraphControls: React.FC<GraphControlsProps> = ({
+  isDark,
+  toggleTheme,
+  isSimulating,
+  canRunSimulation,
+  toggleSimulation,
+  validationErrors,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  onZoomIn,
+  onZoomOut,
+  onResetView,
+  getNodeLabel
+}) => {
+
+  // Generate tooltip text for Play button
+  const playButtonTooltip = canRunSimulation 
+    ? "Simulate Run" 
+    : "Cannot run:\n" + validationErrors.map(e => {
+        return `- ${getNodeLabel(e.id)}: ${e.message}`;
+      }).join('\n');
+
+  return (
+    <div 
+      className="absolute bottom-6 right-6 flex flex-col gap-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-100 dark:border-gray-700 p-1 pointer-events-auto z-50"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <button 
+        className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors"
+        onClick={toggleTheme}
+        title="Toggle Theme"
+      >
+        {isDark ? <Sun size={20} /> : <Moon size={20} />}
+      </button>
+
+      <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
+      
+      <button 
+        className={`p-2 rounded transition-all duration-300 relative ${
+          isSimulating 
+            ? 'text-green-500 bg-green-50 dark:bg-green-900/20' 
+            : !canRunSimulation
+              ? 'text-gray-400 bg-gray-100 dark:bg-gray-800 opacity-50 cursor-not-allowed'
+              : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+        }`}
+        onClick={toggleSimulation}
+        disabled={!canRunSimulation}
+        title={playButtonTooltip}
+      >
+        {canRunSimulation ? (
+           <Play size={20} className={isSimulating ? "fill-current" : ""} />
+        ) : (
+           <AlertCircle size={20} className="text-red-400" />
+        )}
+      </button>
+      
+      <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
+
+      <button 
+        className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+        onClick={onUndo}
+        disabled={!canUndo}
+        title="Undo (Ctrl+Z)"
+      >
+        <Undo2 size={20} />
+      </button>
+      <button 
+        className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+        onClick={onRedo}
+        disabled={!canRedo}
+        title="Redo (Ctrl+Y)"
+      >
+        <Redo2 size={20} />
+      </button>
+
+      <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
+      
+      <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors" onClick={onZoomIn}>
+        <Plus size={20} />
+      </button>
+      <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors" onClick={onZoomOut}>
+        <Minus size={20} />
+      </button>
+      <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors" onClick={onResetView}>
+        <Maximize size={20} />
+      </button>
+    </div>
+  );
+};

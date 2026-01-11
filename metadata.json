@@ -1,0 +1,5 @@
+{
+  "name": "FlowGraph Editor FRED",
+  "description": "A high-performance node-based graph editor with smooth interactions, infinite canvas, and bezier connections.",
+  "requestFramePermissions": []
+}
