@@ -58,11 +58,7 @@ export const GraphNode = memo(({
   // Visual selection style (Ring/Shadow)
   if (isSelected) containerClasses += " ring-2 ring-blue-500 shadow-xl";
 
-  // Z-Index Priority Logic:
-  // 1. Dragging (Highest - 100) - User is actively moving it
-  // 2. Hovered (High - 90) - User wants to see details/tooltip, must be above everything else
-  // 3. Selected (Medium - 50) - Active context
-  // 4. Default (Low - 10)
+  // Z-Index Priority Logic
   if (isDragging) containerClasses += " z-[100]";
   else if (isHovered) containerClasses += " z-[90]"; 
   else if (isSelected) containerClasses += " z-50";
@@ -83,7 +79,7 @@ export const GraphNode = memo(({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Floating Description Toast with Smooth Animation */}
+      {/* Floating Description Toast */}
       {description && (
         <div 
           className={`absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 w-max max-w-sm
@@ -98,12 +94,11 @@ export const GraphNode = memo(({
              z-[200] select-none`}
         >
            <p className="whitespace-pre-wrap">{description}</p>
-           {/* Arrow pointing down */}
            <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-[6px] border-transparent border-t-gray-900/95 dark:border-t-black/90" />
         </div>
       )}
 
-      {/* Description Indicator Icon (Visible always if desc exists) */}
+      {/* Description Indicator */}
       {description && (
         <div 
           className="absolute -top-2.5 right-6 z-[55] 
@@ -124,10 +119,9 @@ export const GraphNode = memo(({
         </>
       )}
 
-      <NodeHeader label={node.label} type={node.type} />
+      <NodeHeader label={node.label} type={node.type} customColor={node.color} />
 
       <div className="p-4 relative min-h-[60px] flex flex-col gap-2">
-        {/* Render Image if available */}
         {imageUrl ? (
            <div className="w-full rounded-lg overflow-hidden border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
              <img src={imageUrl} alt="Node attachment" className="w-full h-auto max-h-48 object-cover" draggable={false} />

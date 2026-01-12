@@ -3,7 +3,7 @@ import { Position, ViewportTransform } from '../../shared/types/common';
 
 export type { Position, ViewportTransform };
 
-export type EditorMode = 'flow' | 'mindmap';
+export type EditorMode = 'mindmap';
 export type NodeType = string;
 export type NodeStatus = 'idle' | 'running' | 'success' | 'error';
 export type HandleType = 'source' | 'target' | 'universal';
@@ -27,7 +27,7 @@ export interface BlockDefinition {
   label: string;
   theme: BlockTheme;
   connectors: ConnectorConfig;
-  mode: EditorMode | 'both';
+  mode: EditorMode;
 }
 
 export interface NodeData {
@@ -37,9 +37,12 @@ export interface NodeData {
   position: Position;
   width: number;
   height: number;
-  inputs: number;  // Legacy: maps to left
-  outputs: number; // Legacy: maps to right
+  // Legacy flow props kept for compatibility but unused
+  inputs: number;
+  outputs: number;
   handles?: Partial<ConnectorConfig>;
+  // Custom user-defined color overrides the block theme
+  color?: string; 
   data?: Record<string, unknown>;
   status?: NodeStatus;
   executionTime?: string;
@@ -81,4 +84,7 @@ export interface FlowProject {
   viewport: ViewportTransform;
   nodes: NodeData[];
   edges: EdgeData[];
+  config?: {
+    backgroundColor?: string | null;
+  };
 }

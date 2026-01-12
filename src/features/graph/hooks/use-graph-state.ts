@@ -3,14 +3,23 @@ import { NodeData, EdgeData, ConnectionDraft, FlowProject, HandleSide } from '..
 import { generateId } from '../../../shared/utils/id-generator';
 import { useUndoRedo } from '../../../hooks/useUndoRedo';
 
+// Start with a clean Mind Map Root
 const INITIAL_NODES: NodeData[] = [
-  { id: '1', type: 'trigger', label: 'Start Trigger', position: { x: 100, y: 300 }, width: 256, height: 140, inputs: 0, outputs: 1 },
-  { id: '2', type: 'action', label: 'Process Data', position: { x: 500, y: 200 }, width: 256, height: 140, inputs: 1, outputs: 1 },
+  { 
+    id: 'root', 
+    type: 'mindmap_node', 
+    label: 'Central Topic', 
+    position: { x: 0, y: 0 }, 
+    width: 256, 
+    height: 100, 
+    handles: { top: 1, bottom: 1, left: 1, right: 1 },
+    inputs: 0, 
+    outputs: 0,
+    color: '#6366f1'
+  }
 ];
 
-const INITIAL_EDGES: EdgeData[] = [
-  { id: 'e1', source: '1', sourceHandle: 0, target: '2', targetHandle: 0 },
-];
+const INITIAL_EDGES: EdgeData[] = [];
 
 /**
  * Manages the core data model (Nodes and Edges) of the graph.
@@ -53,7 +62,23 @@ export const useGraphState = () => {
 
   const updateNodeData = useCallback((id: string, updates: Partial<NodeData>) => {
     pushSnapshot();
-    setNodes((prev) => prev.map(n => n.id === id ? { ...n, ...updates } : n));
+    
+    setNodes((prevNodes) => {
+       // Logic: If color changed, find all outgoing edges and update their color too
+       let updatedNodes = prevNodes.map(n => n.id === id ? { ...n, ...updates } : n);
+       return updatedNodes;
+    });
+
+    if (updates.color) {
+      setEdges((prevEdges) => 
+        prevEdges.map(e => 
+          e.source === id 
+            ? { ...e, color: updates.color } 
+            : e
+        )
+      );
+    }
+
   }, [pushSnapshot]);
 
   const updateEdgeData = useCallback((id: string, updates: Partial<EdgeData>) => {
@@ -61,7 +86,6 @@ export const useGraphState = () => {
     setEdges((prev) => prev.map(e => e.id === id ? { ...e, ...updates } : e));
   }, [pushSnapshot]);
 
-  // FIX: Added targetSide parameter to ensure Mind Map directionality is saved
   const addEdge = useCallback((
     draft: ConnectionDraft | Partial<EdgeData>, 
     targetId: string, 
@@ -77,6 +101,11 @@ export const useGraphState = () => {
     const tSide = targetSide || (isDraft ? undefined : (draft as EdgeData).targetHandleSide);
 
     if (sId === targetId || !sId) return;
+    
+    // Find source node to inherit color
+    const sourceNode = nodes.find(n => n.id === sId);
+    // Use node color, or fallback to block definition color if possible (here we only have instance)
+    const inheritedColor = sourceNode?.color;
 
     const newEdge: EdgeData = {
       id: generateId(),
@@ -85,7 +114,8 @@ export const useGraphState = () => {
       sourceHandleSide: sSide as HandleSide,
       target: targetId,
       targetHandle: targetIdx,
-      targetHandleSide: tSide as HandleSide
+      targetHandleSide: tSide as HandleSide,
+      color: inheritedColor // Inherit color
     };
 
     setEdges((prev) => {
@@ -100,7 +130,7 @@ export const useGraphState = () => {
       pushSnapshot();
       return [...prev, newEdge];
     });
-  }, [pushSnapshot]);
+  }, [pushSnapshot, nodes]);
 
   const removeNodes = useCallback((ids: string[]) => {
     if (ids.length === 0) return;

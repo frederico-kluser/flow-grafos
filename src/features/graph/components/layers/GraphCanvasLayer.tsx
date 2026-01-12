@@ -16,20 +16,26 @@ interface GraphCanvasLayerProps {
   isSimulating: boolean;
   isDraggingNode: boolean;
   onEdgeSelect: (e: React.MouseEvent, id: string) => void;
+  onEdgeDelete: (id: string) => void;
 }
 
 export const GraphCanvasLayer = memo(({
   nodes, edges, transform, mode, selectedEdgeId, connectionDraft,
-  transitionDuration, isSimulating, isDraggingNode, onEdgeSelect
+  transitionDuration, isSimulating, isDraggingNode, onEdgeSelect, onEdgeDelete
 }: GraphCanvasLayerProps) => {
 
   const resolveHandlePos = (node: NodeData, side: any, index: number) => {
     const def = BLOCK_REGISTRY[node.type];
     let count = 0;
-    if (side === 'left') count = node.handles?.left ?? node.inputs ?? def?.connectors.left ?? 0;
-    else if (side === 'right') count = node.handles?.right ?? node.outputs ?? def?.connectors.right ?? 0;
-    else if (side === 'top') count = node.handles?.top ?? def?.connectors.top ?? 0;
-    else if (side === 'bottom') count = node.handles?.bottom ?? def?.connectors.bottom ?? 0;
+    
+    // Robust fallback logic for handles
+    if (side === 'left') count = node.handles?.left ?? node.inputs ?? def?.connectors.left ?? 1;
+    else if (side === 'right') count = node.handles?.right ?? node.outputs ?? def?.connectors.right ?? 1;
+    else if (side === 'top') count = node.handles?.top ?? def?.connectors.top ?? 1;
+    else if (side === 'bottom') count = node.handles?.bottom ?? def?.connectors.bottom ?? 1;
+
+    // Force at least 1 if it's a MindMap node to prevent disappearance
+    if (count === 0 && node.type === 'mindmap_node') count = 1;
 
     return getHandlePosition(node, side, index, count);
   };
@@ -67,6 +73,7 @@ export const GraphCanvasLayer = memo(({
               isExecuting={isSimulating && source.status === 'success'}
               color={edge.color}
               onSelect={onEdgeSelect}
+              onDelete={onEdgeDelete}
             />
           );
         })}

@@ -8,7 +8,12 @@ interface BackgroundGridProps {
 }
 
 export const BackgroundGrid: React.FC<BackgroundGridProps> = ({ transform, isDark, customColor }) => {
+  // Scale grid spacing
   const gridSize = 20 * transform.zoom;
+  
+  // Scale dot size (Radius)
+  const dotRadius = 1.5 * transform.zoom;
+
   const offsetX = transform.x % gridSize;
   const offsetY = transform.y % gridSize;
 
@@ -29,7 +34,8 @@ export const BackgroundGrid: React.FC<BackgroundGridProps> = ({ transform, isDar
         backgroundColor: bgColor,
         backgroundSize: `${gridSize}px ${gridSize}px`,
         backgroundPosition: `${offsetX}px ${offsetY}px`,
-        backgroundImage: `radial-gradient(${dotColor} 1.5px, transparent 1.5px)`,
+        // Dynamic dot size based on zoom
+        backgroundImage: `radial-gradient(${dotColor} ${dotRadius}px, transparent ${dotRadius}px)`,
       }}
     />
   );
