@@ -87,6 +87,7 @@ export interface ConnectionDraft {
 }
 
 export interface FlowProject {
+  id: string; // Unique Project ID for IndexedDB keys
   version: string;
   metadata: {
     name: string;

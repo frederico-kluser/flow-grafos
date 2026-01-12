@@ -39,6 +39,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
 
   const recognitionRef = useRef<any>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dragCounter = useRef(0); // To prevent flickering when dragging over child elements
 
   // Auto-resize textarea
   useEffect(() => {
@@ -48,6 +49,54 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
       textareaRef.current.style.height = `${newHeight}px`;
     }
   }, [prompt]);
+
+  // Global Drag & Drop Listeners
+  useEffect(() => {
+    const handleWindowDragEnter = (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCounter.current += 1;
+      if (e.dataTransfer && e.dataTransfer.types.indexOf('Files') > -1) {
+        setIsDragOver(true);
+      }
+    };
+
+    const handleWindowDragLeave = (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCounter.current -= 1;
+      if (dragCounter.current === 0) {
+        setIsDragOver(false);
+      }
+    };
+
+    const handleWindowDragOver = (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // Necessary to allow dropping
+    };
+
+    const handleWindowDrop = (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragCounter.current = 0;
+      setIsDragOver(false);
+      // If dropped outside the specific drop zone, we just cancel the state
+      // The specific onDrop handler on the component will handle the file if dropped there
+    };
+
+    window.addEventListener('dragenter', handleWindowDragEnter);
+    window.addEventListener('dragleave', handleWindowDragLeave);
+    window.addEventListener('dragover', handleWindowDragOver);
+    window.addEventListener('drop', handleWindowDrop);
+
+    return () => {
+      window.removeEventListener('dragenter', handleWindowDragEnter);
+      window.removeEventListener('dragleave', handleWindowDragLeave);
+      window.removeEventListener('dragover', handleWindowDragOver);
+      window.removeEventListener('drop', handleWindowDrop);
+    };
+  }, []);
 
   useEffect(() => {
     if (SpeechRecognition) {
@@ -78,22 +127,13 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
     else { recognitionRef.current.start(); setIsListening(true); }
   };
 
-  // --- DRAG AND DROP LOGIC ---
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-  };
-
+  // --- DRAG AND DROP LOGIC (Component Level) ---
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setIsDragOver(false);
+    dragCounter.current = 0;
 
-    // Fix: Explicitly cast to File[] to avoid 'unknown' type errors
     const files = (Array.from(e.dataTransfer.files) as File[]).filter(
       file => file.name.endsWith('.md') || file.name.endsWith('.txt') || file.type === 'text/markdown' || file.type === 'text/plain'
     );
@@ -321,14 +361,20 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
           <div className="absolute -inset-0.5 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-2xl opacity-75 group-hover:opacity-100 blur transition duration-500"></div>
           
           <div 
-            className={`relative flex flex-col bg-white dark:bg-gray-900 rounded-2xl p-1 shadow-xl transition-all duration-200 ${isDragOver ? 'ring-4 ring-indigo-400 dark:ring-indigo-600 scale-105' : ''}`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
+            className={`relative flex flex-col bg-white dark:bg-gray-900 rounded-2xl p-1 shadow-xl transition-all duration-300 
+              ${isDragOver 
+                ? 'ring-4 ring-indigo-400 dark:ring-indigo-600 scale-110 -translate-y-4 shadow-2xl bg-indigo-50 dark:bg-gray-800' 
+                : ''
+              }
+            `}
+            // We only need onDrop here to catch the actual file. 
+            // Drag enter/leave/over are handled globally but we also keep them here to prevent defaults
+            onDragOver={(e) => { e.preventDefault(); }}
             onDrop={handleDrop}
           >
             {/* DRAG OVER OVERLAY */}
             {isDragOver && (
-                <div className="absolute inset-0 z-50 bg-indigo-50/90 dark:bg-gray-800/95 rounded-2xl flex flex-col items-center justify-center text-indigo-600 dark:text-indigo-400 animate-in fade-in duration-200 pointer-events-none">
+                <div className="absolute inset-0 z-50 bg-indigo-50/90 dark:bg-gray-800/95 rounded-2xl flex flex-col items-center justify-center text-indigo-600 dark:text-indigo-400 animate-in fade-in duration-200 pointer-events-none backdrop-blur-sm border-2 border-dashed border-indigo-400">
                     <UploadCloud size={48} className="mb-2 animate-bounce" />
                     <p className="font-bold text-lg">{t('ai_drop_active')}</p>
                 </div>
@@ -354,8 +400,8 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
             )}
 
             {/* INPUT AREA */}
-            <div className="flex items-end w-full">
-                <div className="pl-4 pr-2 pb-3.5 text-indigo-500">
+            <div className="flex items-end w-full px-2">
+                <div className="pl-2 pr-2 pb-3 text-indigo-500">
                   {isProcessing && !isModalOpen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
                 </div>
                 
@@ -372,14 +418,14 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
                           handleSubmit();
                       }
                   }}
-                  className="flex-1 bg-transparent border-none outline-none px-2 py-3.5 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 font-medium resize-none max-h-[150px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700"
+                  className="flex-1 bg-transparent border-none outline-none py-3 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 font-medium resize-none max-h-[150px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700 min-h-[44px]"
                 />
                 
-                <div className="flex items-center pb-2 pr-1">
-                    <button type="button" onClick={toggleListening} className={`p-2 mx-1 rounded-xl transition-all ${isListening ? 'bg-red-500 text-white animate-pulse' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}>
+                <div className="flex items-center pb-1.5 pl-1 gap-1">
+                    <button type="button" onClick={toggleListening} className={`p-2 rounded-xl transition-all ${isListening ? 'bg-red-500 text-white animate-pulse' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}>
                        {isListening ? <MicOff size={20} /> : <Mic size={20} />}
                     </button>
-                    <button type="submit" onClick={(e) => handleSubmit(e)} disabled={(!prompt.trim() && attachedFiles.length === 0) || isProcessing} className="p-3 bg-gray-100 dark:bg-gray-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-xl transition-all disabled:opacity-50">
+                    <button type="submit" onClick={(e) => handleSubmit(e)} disabled={(!prompt.trim() && attachedFiles.length === 0) || isProcessing} className="p-2.5 bg-gray-100 dark:bg-gray-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-xl transition-all disabled:opacity-50">
                       <Send size={20} className={prompt.trim() || attachedFiles.length > 0 ? "translate-x-0.5" : ""} />
                     </button>
                 </div>

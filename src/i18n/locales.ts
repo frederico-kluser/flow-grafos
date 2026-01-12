@@ -50,6 +50,15 @@ export const translations = {
     modal_format: "Format",
     modal_gen_desc: "Auto-Generate Description",
 
+    // Project Name Modal
+    proj_modal_title_create: "Create New Project",
+    proj_modal_title_rename: "Rename Project",
+    proj_modal_title_tutorial: "Name Your First Project",
+    proj_modal_label: "Project Name",
+    proj_modal_placeholder: "My Awesome Map",
+    proj_modal_create: "Create Project",
+    proj_modal_save: "Save Name",
+
     // Tour
     tour_skip: "Skip Tour",
     tour_next: "Next",
@@ -60,7 +69,7 @@ export const translations = {
     tour_step2_title: "Infinite Canvas",
     tour_step2_desc: "Double-click anywhere to create a node. Drag to pan. Scroll to zoom. Right-click for more options.",
     tour_step3_title: "AI Architect",
-    tour_step3_desc: "Type a topic here to generate complete mind maps instantly using Gemini AI.",
+    tour_step3_desc: "Type a topic or DRAG AND DROP context files (.md/.txt) to generate complete mind maps instantly.",
     tour_step4_title: "Controls & History",
     tour_step4_desc: "Manage zoom, undo mistakes, toggle themes, and save your project from this dock.",
     tour_step5_title: "Smart Connections",
@@ -114,6 +123,15 @@ export const translations = {
     modal_format: "Formato",
     modal_gen_desc: "Gerar Descrição Auto",
 
+    // Project Name Modal
+    proj_modal_title_create: "Criar Novo Projeto",
+    proj_modal_title_rename: "Renomear Projeto",
+    proj_modal_title_tutorial: "Nomeie seu Primeiro Projeto",
+    proj_modal_label: "Nome do Projeto",
+    proj_modal_placeholder: "Meu Mapa Incrível",
+    proj_modal_create: "Criar Projeto",
+    proj_modal_save: "Salvar Nome",
+
     // Tour
     tour_skip: "Pular",
     tour_next: "Próximo",
@@ -124,7 +142,7 @@ export const translations = {
     tour_step2_title: "Canvas Infinito",
     tour_step2_desc: "Clique duas vezes para criar um nó. Arraste para mover. Role para ampliar. Botão direito para opções.",
     tour_step3_title: "Arquiteto IA",
-    tour_step3_desc: "Digite um tópico aqui para gerar mapas mentais completos instantaneamente usando Gemini AI.",
+    tour_step3_desc: "Digite um tópico ou ARRASTE ARQUIVOS de contexto (.md/.txt) para gerar mapas mentais completos instantaneamente.",
     tour_step4_title: "Controles & Histórico",
     tour_step4_desc: "Gerencie zoom, desfaça erros, mude temas e salve seu projeto neste dock.",
     tour_step5_title: "Conexões Inteligentes",
@@ -178,6 +196,15 @@ export const translations = {
     modal_format: "Formato",
     modal_gen_desc: "Generar Descripción",
 
+    // Project Name Modal
+    proj_modal_title_create: "Crear Nuevo Proyecto",
+    proj_modal_title_rename: "Renombrar Proyecto",
+    proj_modal_title_tutorial: "Nombra tu Primer Proyecto",
+    proj_modal_label: "Nombre del Proyecto",
+    proj_modal_placeholder: "Mi Mapa Increíble",
+    proj_modal_create: "Crear Proyecto",
+    proj_modal_save: "Guardar Nombre",
+
     // Tour
     tour_skip: "Saltar",
     tour_next: "Siguiente",
@@ -188,7 +215,7 @@ export const translations = {
     tour_step2_title: "Lienzo Infinito",
     tour_step2_desc: "Doble clic para crear un nodo. Arrastra para mover. Desplázate para ampliar. Clic derecho para opciones.",
     tour_step3_title: "Arquitecto IA",
-    tour_step3_desc: "Escribe un tema aquí para generar mapas mentales completos al instante con Gemini AI.",
+    tour_step3_desc: "Escribe un tema o ARRASTRA ARCHIVOS de contexto (.md/.txt) para generar mapas mentales al instante.",
     tour_step4_title: "Controles e Historial",
     tour_step4_desc: "Gestiona el zoom, deshace errores, cambia temas y guarda tu proyecto desde este panel.",
     tour_step5_title: "Conexiones Inteligentes",

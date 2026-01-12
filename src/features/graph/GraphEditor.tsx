@@ -35,6 +35,8 @@ import { GraphCanvasLayer } from './components/layers/GraphCanvasLayer';
 import { GraphNodeLayer } from './components/layers/GraphNodeLayer';
 import { AIAssistant } from '../../components/organisms/AIAssistant';
 import { OnboardingTour, TourStep } from '../../components/organisms/OnboardingTour';
+import { ProjectManager } from '../../components/molecules/ProjectManager';
+import { ProjectNameModal } from '../../components/organisms/ProjectNameModal';
 
 // AI Integration
 import { generateMindMapStructure, AIInteractiveResponse, AIPlanOption } from '../ai/gemini';
@@ -63,6 +65,9 @@ export const GraphEditor: React.FC = () => {
   const [customBgColor, setCustomBgColor] = useState<string | null>(null);
   const [isAIProcessing, setIsAIProcessing] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
+  
+  // Project Naming State
+  const [nameModal, setNameModal] = useState<{ isOpen: boolean, type: 'create'|'rename'|'tutorial' }>({ isOpen: false, type: 'create' });
 
   // References for async operations (AI)
   const nodesRef = useRef(nodes);
@@ -71,8 +76,18 @@ export const GraphEditor: React.FC = () => {
   edgesRef.current = edges;
 
   // --- PERSISTENCE HOOK ---
-  // Handles initial load, auto-save, and download logic
-  const { isLoaded, isSaving, handleDownload } = useGraphPersistence({
+  const { 
+    isLoaded, 
+    isSaving, 
+    handleDownload, 
+    currentProjectId, 
+    currentProjectName,
+    projectsList,
+    createNewProject,
+    renameProject,
+    handleSelectProject,
+    handleDeleteProject
+  } = useGraphPersistence({
     nodes, edges, transform, mode: 'mindmap', loadGraph, setTransform, customBgColor
   });
 
@@ -119,13 +134,33 @@ export const GraphEditor: React.FC = () => {
   useEffect(() => {
     if (isLoaded) {
         const seenTour = localStorage.getItem('tutorial_completed');
-        if (!seenTour) setTimeout(() => setIsTourOpen(true), 1000);
+        // Only show tour if not seen AND no projects exist (except the default one we just made)
+        // If projectsList > 1, user knows what they are doing.
+        if (!seenTour && projectsList.length <= 1) {
+           setTimeout(() => setIsTourOpen(true), 1000);
+        }
     }
-  }, [isLoaded]);
+  }, [isLoaded, projectsList.length]);
 
   const handleTourComplete = () => {
     setIsTourOpen(false);
     localStorage.setItem('tutorial_completed', 'true');
+    // If it's the first time, prompt for project name
+    if (projectsList.length <= 1) {
+       setNameModal({ isOpen: true, type: 'tutorial' });
+    }
+  };
+
+  // --- PROJECT NAMING HANDLERS ---
+  const handleNameModalConfirm = (name: string) => {
+    if (nameModal.type === 'create') {
+      createNewProject(name);
+    } else if (nameModal.type === 'rename' || nameModal.type === 'tutorial') {
+      if (currentProjectId) {
+        renameProject(currentProjectId, name);
+      }
+    }
+    setNameModal({ ...nameModal, isOpen: false });
   };
 
   const tourSteps: TourStep[] = useMemo(() => [
@@ -175,6 +210,7 @@ export const GraphEditor: React.FC = () => {
 
       pushSnapshot();
       loadGraph({
+          id: currentProjectId || generateId(),
           version: "1.0.0",
           metadata: { name: "AI Updated", createdAt: Date.now(), lastModified: Date.now() },
           mode: 'mindmap',
@@ -198,6 +234,11 @@ export const GraphEditor: React.FC = () => {
         if (!isValid) { alert(`Error: ${error}`); return; }
         
         const project = json as FlowProject;
+        // Assign a new ID to avoid conflict with existing browser projects unless explicitly intended
+        // But if user wants to "restore" a project, they might want to overwrite.
+        // For safety, we generate a new ID on import to treat it as a copy.
+        project.id = generateId(); 
+        
         await saveProjectToDB(project);
         loadGraph(project);
         setTransform(project.viewport);
@@ -277,10 +318,30 @@ export const GraphEditor: React.FC = () => {
       
       <BackgroundGrid transform={transform} isDark={isDark} customColor={customBgColor} />
       
+      {/* Project Manager (Top Left) */}
+      <ProjectManager 
+        currentProjectId={currentProjectId}
+        currentProjectName={currentProjectName}
+        projects={projectsList}
+        onSelectProject={handleSelectProject}
+        onRequestNewProject={() => setNameModal({ isOpen: true, type: 'create' })}
+        onRenameProject={() => setNameModal({ isOpen: true, type: 'rename' })}
+        onDeleteProject={handleDeleteProject}
+        isSaving={isSaving}
+      />
+
+      {/* Project Naming Modal */}
+      <ProjectNameModal 
+        isOpen={nameModal.isOpen}
+        type={nameModal.type}
+        initialValue={nameModal.type === 'create' ? '' : currentProjectName}
+        onClose={() => setNameModal({ ...nameModal, isOpen: false })}
+        onConfirm={handleNameModalConfirm}
+        t={t}
+      />
+
       {/* Top Right Controls */}
       <div className="absolute top-6 right-6 z-50 flex items-center gap-2">
-        {isSaving && <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-700 shadow-sm flex items-center gap-2 animate-in fade-in mr-2"><Save size={14} className="text-gray-500 animate-pulse" /><span className="text-xs font-medium text-gray-500">Saving...</span></div>}
-        
         <div className="flex bg-white dark:bg-gray-800 rounded-lg p-1 shadow-md border border-gray-200 dark:border-gray-700 pointer-events-auto">
             <button className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
               <Network size={16} /> <span>Mind Map</span>
