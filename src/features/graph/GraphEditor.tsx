@@ -12,6 +12,7 @@ import { generateId } from '../../shared/utils/id-generator';
 import { calculateAutoLayout } from './utils/auto-layout';
 import { BLOCK_REGISTRY } from './config/blocks';
 import { getHandlePosition } from './utils/layout';
+import { getGraphVisibility } from './utils/visibility';
 import { saveProjectToDB, loadProjectFromDB } from '../../shared/utils/persistence';
 import { validateFlowProject } from '../../utils/validation';
 
@@ -23,19 +24,25 @@ import { GraphControls } from '../../components/molecules/GraphControls';
 import { GraphCanvasLayer } from './components/layers/GraphCanvasLayer';
 import { GraphNodeLayer } from './components/layers/GraphNodeLayer';
 import { screenToWorld, snapToGrid } from '../../shared/utils/geometry';
+import { NODE_WIDTH } from '../../shared/constants/layout';
+import { findSmartPosition } from './layout/mindmap-algorithm';
 
 // AI Integration
 import { AIAssistant } from '../../components/organisms/AIAssistant';
-import { generateMindMapStructure } from '../ai/gemini';
+import { generateMindMapStructure, AIInteractiveResponse } from '../ai/gemini';
 
 export const GraphEditor: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   
   // State
-  const { nodes, edges, updateNodes, updateNodeData, addEdge, removeEdge, removeNodes, addNode, loadGraph, undo, redo, pushSnapshot, canUndo, canRedo } = useGraphState();
+  const { 
+    nodes, edges, updateNodes, updateNodeData, addEdge, removeEdge, toggleEdgeCollapse,
+    removeNodes, addNode, loadGraph, undo, redo, pushSnapshot, canUndo, canRedo 
+  } = useGraphState();
+
   const { transform, pan, zoom, reset, setTransform } = useViewport();
   const { isDark, toggleTheme } = useTheme();
-  // Mode is always 'mindmap' now
+  
   const { mode } = useGraphMode({ nodes, edges, viewport: transform, loadGraph, setTransform });
   const { isValid, validationErrors } = useGraphValidation(nodes, edges);
 
@@ -46,8 +53,6 @@ export const GraphEditor: React.FC = () => {
   
   // AI State
   const [isAIProcessing, setIsAIProcessing] = useState(false);
-  const [aiApprovalMode, setAIApprovalMode] = useState(false);
-  const [preAIState, setPreAIState] = useState<{ nodes: NodeData[], edges: EdgeData[] } | null>(null);
 
   // Loading State
   const [isLoaded, setIsLoaded] = useState(false);
@@ -55,6 +60,14 @@ export const GraphEditor: React.FC = () => {
 
   const interact = useGraphInteractions({ transform, pan, zoom, updateNodes, nodes });
   
+  // --- VISIBILITY CALCULATION ---
+  const { visibleNodes, visibleEdges } = useMemo(() => {
+    return getGraphVisibility(nodes, edges);
+  }, [nodes, edges]);
+
+  const visibleNodeIds = useMemo(() => new Set(visibleNodes.map(n => n.id)), [visibleNodes]);
+  const incomingMap = useMemo(() => { const m = new Map(); visibleEdges.forEach(e => m.set(e.target, true)); return m; }, [visibleEdges]);
+
   // --- PERSISTENCE: LOAD ON MOUNT ---
   useEffect(() => {
     const init = async () => {
@@ -93,57 +106,54 @@ export const GraphEditor: React.FC = () => {
 
   }, [nodes, edges, transform, isLoaded, customBgColor]);
 
-  // --- AI HANDLER ---
-  const handleAIGenerate = async (prompt: string) => {
+  // --- AI HANDLER (INTERACTIVE) ---
+  const handleAIGenerate = async (prompt: string): Promise<AIInteractiveResponse | null> => {
     setIsAIProcessing(true);
     try {
-        setPreAIState({ nodes, edges });
+        // Send current context so AI knows what exists
         const result = await generateMindMapStructure(prompt, nodes, edges);
-        const laidOutNodes = calculateAutoLayout(result.nodes, result.edges, 'mindmap');
-        
-        loadGraph({
-            version: "1.0.0",
-            metadata: { name: "AI Preview", createdAt: 0, lastModified: 0 },
-            mode: 'mindmap',
-            viewport: transform,
-            nodes: laidOutNodes,
-            edges: result.edges,
-            config: { backgroundColor: customBgColor }
-        });
-        
-        const centerNode = laidOutNodes[0];
-        if (centerNode) {
-            setTransform({ x: window.innerWidth/2 - centerNode.position.x * transform.zoom, y: window.innerHeight/2 - centerNode.position.y * transform.zoom, zoom: transform.zoom });
-        }
-        setAIApprovalMode(true);
+        return result;
     } catch (error) {
         alert("AI Generation failed. Check console or API Key.");
         console.error(error);
+        return null;
     } finally {
         setIsAIProcessing(false);
     }
   };
 
-  const handleAIApprove = () => {
-    setAIApprovalMode(false);
-    setPreAIState(null);
-    pushSnapshot();
-  };
+  const handleApplyAIOption = (newNodes: NodeData[], newEdges: EdgeData[]) => {
+      // 1. Merge new nodes/edges with existing ones
+      // Since AI generates unique IDs for new nodes, we can just concat.
+      // But if AI reused IDs (e.g. root), we should handle overlap.
+      
+      const mergedNodes = [...nodes];
+      newNodes.forEach(nn => {
+          const exists = mergedNodes.findIndex(n => n.id === nn.id);
+          if (exists === -1) mergedNodes.push(nn);
+          // If exists, strictly we don't overwrite position unless we want AI re-layout
+      });
 
-  const handleAIDiscard = () => {
-    if (preAIState) {
-        loadGraph({
-            version: "1.0.0",
-            metadata: { name: "Restored", createdAt: 0, lastModified: 0 },
-            mode: 'mindmap',
-            viewport: transform,
-            nodes: preAIState.nodes,
-            edges: preAIState.edges,
-            config: { backgroundColor: customBgColor }
-        });
-    }
-    setAIApprovalMode(false);
-    setPreAIState(null);
+      const mergedEdges = [...edges];
+      newEdges.forEach(ne => {
+          const exists = mergedEdges.some(e => e.source === ne.source && e.target === ne.target);
+          if (!exists) mergedEdges.push(ne);
+      });
+
+      // 2. Auto Layout the result to place new nodes nicely
+      const laidOutNodes = calculateAutoLayout(mergedNodes, mergedEdges, 'mindmap');
+
+      // 3. Update State
+      pushSnapshot();
+      loadGraph({
+          version: "1.0.0",
+          metadata: { name: "AI Updated", createdAt: Date.now(), lastModified: Date.now() },
+          mode: 'mindmap',
+          viewport: transform,
+          nodes: laidOutNodes,
+          edges: mergedEdges,
+          config: { backgroundColor: customBgColor }
+      });
   };
 
   // --- HANDLERS: FILE I/O ---
@@ -197,46 +207,35 @@ export const GraphEditor: React.FC = () => {
     const parentNode = nodes.find(n => n.id === parentId);
     if (!parentNode) return;
 
-    let newPos = positionOverride ? { ...positionOverride } : { ...parentNode.position };
+    // Force expand
+    const incomingEdge = edges.find(e => e.target === parentId);
+    if (incomingEdge && incomingEdge.collapsed) {
+        toggleEdgeCollapse(incomingEdge.id);
+    }
+
+    let newPos: Position = { x: 0, y: 0 };
     let targetSide: HandleSide = 'left';
 
-    if (!positionOverride) {
-        const siblingEdges = edges.filter(e => e.source === parentId && e.sourceHandleSide === parentSide);
-        const siblingNodes = siblingEdges
-            .map(e => nodes.find(n => n.id === e.target))
-            .filter(n => n !== undefined) as NodeData[];
-
-        if (siblingNodes.length > 0) {
-            const isVerticalStack = parentSide === 'right' || parentSide === 'left';
-            if (isVerticalStack) {
-                const lastNode = siblingNodes.reduce((prev, curr) => (curr.position.y > prev.position.y ? curr : prev), siblingNodes[0]);
-                newPos.y = lastNode.position.y + lastNode.height + 50; 
-                newPos.x = lastNode.position.x;
-            } else {
-                const lastNode = siblingNodes.reduce((prev, curr) => (curr.position.x > prev.position.x ? curr : prev), siblingNodes[0]);
-                newPos.x = lastNode.position.x + lastNode.width + 50; 
-                newPos.y = lastNode.position.y;
-            }
-        } else {
-            const offset = 350;
-            switch(parentSide) {
-                case 'right': newPos.x += offset; break;
-                case 'left': newPos.x -= offset; break;
-                case 'bottom': newPos.y += 200; break;
-                case 'top': newPos.y -= 200; break;
-            }
-        }
-
+    // 1. Determine Target Side based on Direction
+    if (positionOverride) {
+        // User dragged line
+        newPos = { ...positionOverride };
+        const dx = positionOverride.x - parentNode.position.x;
+        const dy = positionOverride.y - parentNode.position.y;
+        targetSide = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom');
+    } else {
+        // Auto-create (Clicking handle)
+        // Determine opposite side for target
         switch(parentSide) {
             case 'right': targetSide = 'left'; break;
             case 'left': targetSide = 'right'; break;
             case 'bottom': targetSide = 'top'; break;
             case 'top': targetSide = 'bottom'; break;
         }
-    } else {
-        const dx = positionOverride.x - parentNode.position.x;
-        const dy = positionOverride.y - parentNode.position.y;
-        targetSide = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom');
+
+        // --- UNIFIED SMART PLACEMENT ---
+        // Uses the same logic as Auto-Layout to find a valid spot
+        newPos = findSmartPosition(nodes, parentNode, parentSide);
     }
 
     const newNodeId = generateId();
@@ -249,18 +248,18 @@ export const GraphEditor: React.FC = () => {
     });
     
     addEdge({ source: parentId, sourceHandle: parentIdx, sourceHandleSide: parentSide }, newNodeId, 0, targetSide);
-  }, [nodes, edges, addNode, addEdge]);
+  }, [nodes, edges, addNode, addEdge, toggleEdgeCollapse]);
 
   // --- Handlers ---
   const handleHandleDown = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
     const node = nodes.find(n => n.id === nodeId);
     if (!node) return;
-    const count = 1; // Always 1 for now in MindMap or check config
+    const count = 1; 
     const pos = getHandlePosition(node, side, idx, count || 0);
     
     interact.setConnectionDraft({ 
         sourceNodeId: nodeId, sourceHandleIndex: idx, sourceSide: side, currentPosition: pos, 
-        startType: 'source' // Universal in MindMap
+        startType: 'source'
     });
   }, [nodes, interact]);
 
@@ -285,7 +284,6 @@ export const GraphEditor: React.FC = () => {
       interact.handleMouseUp((id, start, end) => { if(Math.abs(start.x-end.x)>1 || Math.abs(start.y-end.y)>1) pushSnapshot(); });
   }, [interact, transform, createConnectedNode, pushSnapshot]);
 
-  const incomingMap = useMemo(() => { const m = new Map(); edges.forEach(e => m.set(e.target, true)); return m; }, [edges]);
 
   if (!isLoaded) {
       return <div className="w-full h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 text-gray-400">Loading Workspace...</div>;
@@ -321,18 +319,47 @@ export const GraphEditor: React.FC = () => {
         )}
       </div>
 
-      <GraphCanvasLayer nodes={nodes} edges={edges} transform={transform} mode={mode} selectedEdgeId={interact.selectedEdgeId} connectionDraft={interact.connectionDraft} transitionDuration={500} isSimulating={isSimulating} isDraggingNode={!!interact.draggingNodeId} onEdgeSelect={(e, id) => interact.setSelectedEdgeId(id)} />
+      <GraphCanvasLayer 
+          nodes={nodes} // Pass all nodes to calculate stubs
+          visibleEdges={visibleEdges} 
+          transform={transform} 
+          mode={mode} 
+          selectedEdgeId={interact.selectedEdgeId} 
+          connectionDraft={interact.connectionDraft} 
+          transitionDuration={500} 
+          isSimulating={isSimulating} 
+          isDraggingNode={!!interact.draggingNodeId} 
+          onEdgeSelect={(e, id) => interact.setSelectedEdgeId(id)} 
+          onToggleCollapse={toggleEdgeCollapse}
+      />
       
-      <GraphNodeLayer nodes={nodes} transform={transform} selectedNodeIds={interact.selectedNodeIds} draggingNodeId={interact.draggingNodeId} connectionDraft={interact.connectionDraft} validationErrors={validationErrors} isSimulating={isSimulating} transitionDuration={500} incomingConnectionsMap={incomingMap}
-        onNodeMouseDown={interact.startNodeDrag} onNodeDoubleClick={(e, n) => { e.stopPropagation(); setEditingNode(n.id); }} onHandleMouseDown={handleHandleDown} onHandleMouseUp={handleHandleUp}
-        onContextMenu={(e, id) => { e.preventDefault(); e.stopPropagation(); setCtxMenu({x:e.clientX, y:e.clientY, worldPos:{x:0,y:0}, type:'node', nodeId:id}); }} />
+      <GraphNodeLayer 
+          nodes={visibleNodes} // Only render visible nodes
+          transform={transform} 
+          selectedNodeIds={interact.selectedNodeIds} 
+          draggingNodeId={interact.draggingNodeId} 
+          connectionDraft={interact.connectionDraft} 
+          validationErrors={validationErrors} 
+          isSimulating={isSimulating} 
+          transitionDuration={500} 
+          incomingConnectionsMap={incomingMap}
+          onNodeMouseDown={interact.startNodeDrag} 
+          onNodeDoubleClick={(e, n) => { e.stopPropagation(); setEditingNode(n.id); }} 
+          onHandleMouseDown={handleHandleDown} 
+          onHandleMouseUp={handleHandleUp}
+          onContextMenu={(e, id) => { e.preventDefault(); e.stopPropagation(); setCtxMenu({x:e.clientX, y:e.clientY, worldPos:{x:0,y:0}, type:'node', nodeId:id}); }} 
+      />
       
+      {/* Updated AI Assistant with Interactive Callbacks */}
       <AIAssistant 
           onGenerate={handleAIGenerate} 
           isProcessing={isAIProcessing}
-          approvalMode={aiApprovalMode}
-          onApprove={handleAIApprove}
-          onDiscard={handleAIDiscard}
+          // The old approvalMode/onApprove props are replaced by the new direct option handling
+          // We can remove them or mock them if we keep the interface strictly
+          approvalMode={false} 
+          onApprove={()=>{}} 
+          onDiscard={()=>{}}
+          onApplyOption={handleApplyAIOption}
       />
 
       {contextMenu && (

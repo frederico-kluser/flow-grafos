@@ -1,4 +1,5 @@
 import React, { memo, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { ConnectionDraft, NodeData } from '../../features/graph/types';
 import { Badge } from '../atoms/Badge';
 import { NodeStatus } from '../molecules/NodeStatus';
@@ -79,12 +80,12 @@ export const GraphNode = memo(({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Floating Description Toast */}
+      {/* Floating Description Toast with Markdown */}
       {description && (
         <div 
-          className={`absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 w-max max-w-sm
-             px-5 py-3 rounded-xl shadow-2xl backdrop-blur-md border border-white/10
-             text-sm font-medium text-white leading-relaxed tracking-wide
+          className={`absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 w-[300px]
+             px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md border border-white/10
+             text-sm text-white leading-relaxed tracking-wide
              bg-gray-900/95 dark:bg-black/90
              transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] origin-bottom
              ${isHovered 
@@ -93,7 +94,9 @@ export const GraphNode = memo(({
              }
              z-[200] select-none`}
         >
-           <p className="whitespace-pre-wrap">{description}</p>
+           <div className="markdown-content text-gray-100">
+             <ReactMarkdown>{description}</ReactMarkdown>
+           </div>
            <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-[6px] border-transparent border-t-gray-900/95 dark:border-t-black/90" />
         </div>
       )}

@@ -6,8 +6,8 @@ import { getHandlePosition } from '../../utils/layout';
 import { BLOCK_REGISTRY } from '../../config/blocks';
 
 interface GraphCanvasLayerProps {
-  nodes: NodeData[];
-  edges: EdgeData[];
+  nodes: NodeData[]; // All nodes (needed for layout calculation even if hidden)
+  visibleEdges: EdgeData[]; // Edges to render
   transform: ViewportTransform;
   mode: EditorMode;
   selectedEdgeId: string | null;
@@ -17,24 +17,23 @@ interface GraphCanvasLayerProps {
   isDraggingNode: boolean;
   onEdgeSelect: (e: React.MouseEvent, id: string) => void;
   onEdgeDelete: (id: string) => void;
+  onToggleCollapse: (edgeId: string) => void;
 }
 
 export const GraphCanvasLayer = memo(({
-  nodes, edges, transform, mode, selectedEdgeId, connectionDraft,
-  transitionDuration, isSimulating, isDraggingNode, onEdgeSelect, onEdgeDelete
+  nodes, visibleEdges, transform, mode, selectedEdgeId, connectionDraft,
+  transitionDuration, isSimulating, isDraggingNode, onEdgeSelect, onEdgeDelete, onToggleCollapse
 }: GraphCanvasLayerProps) => {
 
   const resolveHandlePos = (node: NodeData, side: any, index: number) => {
     const def = BLOCK_REGISTRY[node.type];
     let count = 0;
     
-    // Robust fallback logic for handles
     if (side === 'left') count = node.handles?.left ?? node.inputs ?? def?.connectors.left ?? 1;
     else if (side === 'right') count = node.handles?.right ?? node.outputs ?? def?.connectors.right ?? 1;
     else if (side === 'top') count = node.handles?.top ?? def?.connectors.top ?? 1;
     else if (side === 'bottom') count = node.handles?.bottom ?? def?.connectors.bottom ?? 1;
 
-    // Force at least 1 if it's a MindMap node to prevent disappearance
     if (count === 0 && node.type === 'mindmap_node') count = 1;
 
     return getHandlePosition(node, side, index, count);
@@ -46,9 +45,11 @@ export const GraphCanvasLayer = memo(({
       style={{ transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.zoom})` }}
     >
       <svg className="absolute top-0 left-0 overflow-visible w-full h-full pointer-events-none">
-        {edges.map((edge) => {
+        {visibleEdges.map((edge) => {
           const source = nodes.find((n) => n.id === edge.source);
           const target = nodes.find((n) => n.id === edge.target);
+          
+          // Even if target is hidden in NodeLayer, we need it here to draw the "stub" or full line
           if (!source || !target) return null;
           
           const isOmni = mode === 'mindmap'; 
@@ -68,12 +69,14 @@ export const GraphCanvasLayer = memo(({
               targetSide={tSide}
               mode={mode}
               isSelected={selectedEdgeId === edge.id}
+              isCollapsed={edge.collapsed}
               transitionDuration={transitionDuration}
               enableTransition={!isDraggingNode}
               isExecuting={isSimulating && source.status === 'success'}
               color={edge.color}
               onSelect={onEdgeSelect}
               onDelete={onEdgeDelete}
+              onToggleCollapse={onToggleCollapse}
             />
           );
         })}

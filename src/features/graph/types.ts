@@ -62,7 +62,8 @@ export interface EdgeData {
   target: string;
   targetHandle: number;
   targetHandleSide?: HandleSide;
-  color?: string; // New: Custom trace color
+  color?: string;
+  collapsed?: boolean; // New: Controls visibility of the target subtree
 }
 
 export interface ConnectionDraft {

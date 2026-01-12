@@ -86,6 +86,14 @@ export const useGraphState = () => {
     setEdges((prev) => prev.map(e => e.id === id ? { ...e, ...updates } : e));
   }, [pushSnapshot]);
 
+  const toggleEdgeCollapse = useCallback((edgeId: string) => {
+    // We don't necessarily need a snapshot for view toggles, but it feels nicer if undo works
+    pushSnapshot(); 
+    setEdges(prev => prev.map(e => 
+      e.id === edgeId ? { ...e, collapsed: !e.collapsed } : e
+    ));
+  }, [pushSnapshot]);
+
   const addEdge = useCallback((
     draft: ConnectionDraft | Partial<EdgeData>, 
     targetId: string, 
@@ -115,7 +123,8 @@ export const useGraphState = () => {
       target: targetId,
       targetHandle: targetIdx,
       targetHandleSide: tSide as HandleSide,
-      color: inheritedColor // Inherit color
+      color: inheritedColor, // Inherit color
+      collapsed: false
     };
 
     setEdges((prev) => {
@@ -151,7 +160,7 @@ export const useGraphState = () => {
   }, [clearHistory]);
 
   return { 
-    nodes, edges, addNode, removeNodes, updateNodes, updateNodeData, updateEdgeData,
+    nodes, edges, addNode, removeNodes, updateNodes, updateNodeData, updateEdgeData, toggleEdgeCollapse,
     addEdge, removeEdge, loadGraph, undo: performUndo, redo: performRedo, pushSnapshot: () => pushSnapshot(), canUndo, canRedo 
   };
 };
