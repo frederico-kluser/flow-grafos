@@ -1,14 +1,12 @@
 import React from 'react';
-import { GraphEditor } from './components/templates/GraphEditor';
+import { GraphEditor } from './src/features/graph/GraphEditor';
 
 /**
  * Root Application component.
- *
- * @returns {JSX.Element} The rendered app.
  */
 function App() {
   return (
-    <div className="w-full h-screen bg-gray-50">
+    <div className="w-full h-screen bg-gray-50 dark:bg-gray-950">
       <GraphEditor />
     </div>
   );
