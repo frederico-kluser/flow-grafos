@@ -54,7 +54,7 @@ export const GraphControls: React.FC<GraphControlsProps> = ({
           />
       )}
       <div className="absolute bottom-6 right-6 flex flex-col items-end gap-2 pointer-events-none z-50">
-        <div className="flex flex-col gap-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-100 dark:border-gray-700 p-1 pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
+        <div id="tour-controls" className="flex flex-col gap-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-100 dark:border-gray-700 p-1 pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
           <button className={`p-2 rounded transition-colors ${showSettings ? 'bg-gray-100 dark:bg-gray-700 text-blue-500' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`} onClick={() => setShowSettings(true)} title="Settings & Theme"><Settings size={20} /></button>
           
           <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />

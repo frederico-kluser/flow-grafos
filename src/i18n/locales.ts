@@ -48,7 +48,23 @@ export const translations = {
     modal_save: "Save Changes",
     modal_preview: "Preview",
     modal_format: "Format",
-    modal_gen_desc: "Auto-Generate Description"
+    modal_gen_desc: "Auto-Generate Description",
+
+    // Tour
+    tour_skip: "Skip Tour",
+    tour_next: "Next",
+    tour_back: "Back",
+    tour_finish: "Finish",
+    tour_step1_title: "Welcome to FlowGraph",
+    tour_step1_desc: "Your new workspace for infinite thinking. Let's take a quick tour of the essentials.",
+    tour_step2_title: "Infinite Canvas",
+    tour_step2_desc: "Double-click anywhere to create a node. Drag to pan. Scroll to zoom. Right-click for more options.",
+    tour_step3_title: "AI Architect",
+    tour_step3_desc: "Type a topic here to generate complete mind maps instantly using Gemini AI.",
+    tour_step4_title: "Controls & History",
+    tour_step4_desc: "Manage zoom, undo mistakes, toggle themes, and save your project from this dock.",
+    tour_step5_title: "Smart Connections",
+    tour_step5_desc: "Drag from any handle on a node to connect it. Drop on empty space to create a new linked child.",
   },
   pt: {
     ai_architect: "Arquiteto Científico",
@@ -96,7 +112,23 @@ export const translations = {
     modal_save: "Salvar Alterações",
     modal_preview: "Pré-visualização",
     modal_format: "Formato",
-    modal_gen_desc: "Gerar Descrição Auto"
+    modal_gen_desc: "Gerar Descrição Auto",
+
+    // Tour
+    tour_skip: "Pular",
+    tour_next: "Próximo",
+    tour_back: "Voltar",
+    tour_finish: "Concluir",
+    tour_step1_title: "Bem-vindo ao FlowGraph",
+    tour_step1_desc: "Seu novo espaço para pensamento infinito. Vamos fazer um tour rápido pelo essencial.",
+    tour_step2_title: "Canvas Infinito",
+    tour_step2_desc: "Clique duas vezes para criar um nó. Arraste para mover. Role para ampliar. Botão direito para opções.",
+    tour_step3_title: "Arquiteto IA",
+    tour_step3_desc: "Digite um tópico aqui para gerar mapas mentais completos instantaneamente usando Gemini AI.",
+    tour_step4_title: "Controles & Histórico",
+    tour_step4_desc: "Gerencie zoom, desfaça erros, mude temas e salve seu projeto neste dock.",
+    tour_step5_title: "Conexões Inteligentes",
+    tour_step5_desc: "Arraste de qualquer alça em um nó para conectar. Solte no espaço vazio para criar um novo filho vinculado.",
   },
   es: {
     ai_architect: "Arquitecto Científico",
@@ -144,6 +176,22 @@ export const translations = {
     modal_save: "Guardar Cambios",
     modal_preview: "Vista Previa",
     modal_format: "Formato",
-    modal_gen_desc: "Generar Descripción"
+    modal_gen_desc: "Generar Descripción",
+
+    // Tour
+    tour_skip: "Saltar",
+    tour_next: "Siguiente",
+    tour_back: "Atrás",
+    tour_finish: "Terminar",
+    tour_step1_title: "Bienvenido a FlowGraph",
+    tour_step1_desc: "Tu nuevo espacio para el pensamiento infinito. Hagamos un recorrido rápido.",
+    tour_step2_title: "Lienzo Infinito",
+    tour_step2_desc: "Doble clic para crear un nodo. Arrastra para mover. Desplázate para ampliar. Clic derecho para opciones.",
+    tour_step3_title: "Arquitecto IA",
+    tour_step3_desc: "Escribe un tema aquí para generar mapas mentales completos al instante con Gemini AI.",
+    tour_step4_title: "Controles e Historial",
+    tour_step4_desc: "Gestiona el zoom, deshace errores, cambia temas y guarda tu proyecto desde este panel.",
+    tour_step5_title: "Conexiones Inteligentes",
+    tour_step5_desc: "Arrastra desde cualquier tirador de un nodo para conectar. Suelta en el espacio vacío para crear un hijo vinculado.",
   }
 };

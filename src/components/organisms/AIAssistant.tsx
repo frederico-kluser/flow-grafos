@@ -316,7 +316,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
         </div>
       )}
 
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] w-full max-w-xl px-4 pointer-events-none">
+      <div id="tour-ai" className="absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] w-full max-w-xl px-4 pointer-events-none">
         <form onSubmit={handleSubmit} className="pointer-events-auto relative group">
           <div className="absolute -inset-0.5 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-2xl opacity-75 group-hover:opacity-100 blur transition duration-500"></div>
           
