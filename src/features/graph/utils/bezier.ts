@@ -3,6 +3,7 @@ import { HandleSide } from '../types';
 
 /**
  * Calculates a smooth cubic bezier path for Flow charts (Left-to-Right bias).
+ * Optimized to avoid visual clipping through nodes on backward connections.
  */
 export const getFlowPath = (source: Position, target: Position): [string, Position] => {
   const deltaX = target.x - source.x;
@@ -15,10 +16,31 @@ export const getFlowPath = (source: Position, target: Position): [string, Positi
 
   // Logic: If loopback (target is behind source), curve vertically
   if (deltaX < 0) {
-      const loopHeight = Math.max(Math.abs(deltaY), 100);
-      cp1 = { x: source.x - controlOffset, y: source.y + (loopHeight * 0.1) };
-      cp2 = { x: target.x + controlOffset, y: target.y - (loopHeight * 0.1) };
+      // BACKWARD CONNECTION (Loopback)
+      // Make the loop wider and taller to avoid cutting through the node body.
+      // We assume a standard node width of ~250px, so we need clearance.
+      
+      const absY = Math.abs(deltaY);
+      const verticalBias = deltaY > 0 ? 1 : -1; // Is target below or above?
+
+      // If points are roughly on same Y level, force a large arc
+      const isHorizontal = absY < 50; 
+      
+      const loopHeight = isHorizontal ? 150 : Math.max(absY, 150);
+      const horizontalPush = 150; // Push out further to clear node width
+
+      cp1 = { 
+        x: source.x + horizontalPush, 
+        y: source.y + (isHorizontal ? 100 : (loopHeight * 0.5 * verticalBias)) 
+      };
+      
+      cp2 = { 
+        x: target.x - horizontalPush, 
+        y: target.y - (isHorizontal ? 100 : (loopHeight * 0.5 * verticalBias)) 
+      };
+
   } else {
+      // FORWARD CONNECTION (Standard)
       cp1 = { x: source.x + controlOffset, y: source.y };
       cp2 = { x: target.x - controlOffset, y: target.y };
   }
@@ -50,14 +72,14 @@ export const getMindMapPath = (
   };
 
   const dist = Math.hypot(target.x - source.x, target.y - source.y);
-  const factor = Math.min(dist * 0.5, 150);
+  // Cap the control point distance to avoid super wide curves on long connections
+  const factor = Math.min(dist * 0.5, 200); 
 
   const cp1 = getControlPoint(source, sourceSide, factor);
   const cp2 = getControlPoint(target, targetSide, factor);
 
   const path = `M ${source.x} ${source.y} C ${cp1.x} ${cp1.y}, ${cp2.x} ${cp2.y}, ${target.x} ${target.y}`;
   
-  // Simple midpoint for MindMap usually suffices
   const center = { x: (source.x + target.x) / 2, y: (source.y + target.y) / 2 };
 
   return [path, center];

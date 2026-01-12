@@ -11,6 +11,7 @@ import { screenToWorld } from '../../shared/utils/geometry';
 import { snapToGrid } from '../../shared/utils/geometry';
 import { generateId } from '../../shared/utils/id-generator';
 import { getHandlePosition } from './utils/layout';
+import { calculateAutoLayout } from './utils/auto-layout';
 import { BLOCK_REGISTRY } from './config/blocks';
 
 import { Position, NodeData, ConnectionDraft, FlowProject, EdgeData, HandleSide } from './types';
@@ -76,6 +77,15 @@ export const GraphEditor: React.FC = () => {
     const a = document.createElement('a'); a.href = dataStr; a.download = `${mode}-${generateId()}.json`;
     document.body.appendChild(a); a.click(); a.remove();
   }, [nodes, edges, transform, mode]);
+
+  const handleAutoLayout = useCallback(() => {
+    if (nodes.length === 0) return;
+    pushSnapshot({ nodes, edges });
+    // CHANGE: Passing 'mode' to layout calculator
+    const laidOutNodes = calculateAutoLayout(nodes, edges, mode);
+    updateNodes(() => laidOutNodes);
+    reset(); 
+  }, [nodes, edges, mode, pushSnapshot, updateNodes, reset]);
 
   // MouseDown on Handle: Always starts a draft (for Drag-to-Connect)
   const handleHandleMouseDown = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
@@ -309,7 +319,9 @@ export const GraphEditor: React.FC = () => {
 
       {editingNode && <EditNodeModal node={editingNode} isOpen={!!editingNode} onClose={() => setEditingNode(null)} onSave={(id, l, t) => updateNodeData(id, { label: l, type: t })} />}
       
-      <GraphControls isDark={isDark} toggleTheme={toggleTheme} isSimulating={isSimulating} canRunSimulation={canRunSimulation} toggleSimulation={() => setIsSimulating(p => !p)} validationErrors={validationErrors} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onZoomIn={() => zoom(0.1)} onZoomOut={() => zoom(-0.1)} onResetView={reset} getNodeLabel={id => nodes.find(n => n.id === id)?.label || ''} onUpload={() => {}} onDownload={handleDownload} currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} />
+      <GraphControls isDark={isDark} toggleTheme={toggleTheme} isSimulating={isSimulating} canRunSimulation={canRunSimulation} toggleSimulation={() => setIsSimulating(p => !p)} validationErrors={validationErrors} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onZoomIn={() => zoom(0.1)} onZoomOut={() => zoom(-0.1)} onResetView={reset} 
+        onAutoLayout={handleAutoLayout}
+        getNodeLabel={id => nodes.find(n => n.id === id)?.label || ''} onUpload={() => {}} onDownload={handleDownload} currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} />
     </div>
   );
 };

@@ -62,12 +62,12 @@ export const useGraphMode = ({ nodes, edges, viewport, loadGraph, setTransform }
           label: 'Central Topic',
           position: { x: 0, y: 0 },
           width: 256,
-          height: 140,
+          height: 100, // Reduced from 140 to closer match initial render (~105px)
           handles: { top: 1, bottom: 1, left: 1, right: 1 },
           inputs: 0, outputs: 0
         };
         
-        const centerView = { x: window.innerWidth/2 - 128, y: window.innerHeight/2 - 70, zoom: 1 };
+        const centerView = { x: window.innerWidth/2 - 128, y: window.innerHeight/2 - 50, zoom: 1 };
 
         loadGraph({
           version: "1.0.0",

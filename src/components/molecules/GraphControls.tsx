@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Settings, Play, AlertCircle, Undo2, Redo2, Plus, Minus, Maximize } from 'lucide-react';
+import { Settings, Play, AlertCircle, Undo2, Redo2, Plus, Minus, Maximize, Layout } from 'lucide-react';
 import { SettingsPanel } from './SettingsPanel';
 
 interface ValidationError {
@@ -21,6 +21,7 @@ interface GraphControlsProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetView: () => void;
+  onAutoLayout: () => void; // New Prop
   getNodeLabel: (id: string) => string;
   onUpload: (file: File) => void;
   onDownload: () => void;
@@ -30,7 +31,7 @@ interface GraphControlsProps {
 
 export const GraphControls: React.FC<GraphControlsProps> = ({
   isDark, toggleTheme, isSimulating, canRunSimulation, toggleSimulation, validationErrors,
-  canUndo, canRedo, onUndo, onRedo, onZoomIn, onZoomOut, onResetView, getNodeLabel,
+  canUndo, canRedo, onUndo, onRedo, onZoomIn, onZoomOut, onResetView, onAutoLayout, getNodeLabel,
   onUpload, onDownload, currentBgColor, onBgColorChange
 }) => {
   const [showSettings, setShowSettings] = useState(false);
@@ -47,7 +48,14 @@ export const GraphControls: React.FC<GraphControlsProps> = ({
       <div className="absolute bottom-6 right-6 flex flex-col items-end gap-2 pointer-events-none z-50">
         <div className="flex flex-col gap-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-100 dark:border-gray-700 p-1 pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
           <button className={`p-2 rounded transition-colors ${showSettings ? 'bg-gray-100 dark:bg-gray-700 text-blue-500' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`} onClick={() => setShowSettings(true)} title="Settings & Theme"><Settings size={20} /></button>
+          
           <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
+          
+          {/* Auto Layout Button */}
+          <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors" onClick={onAutoLayout} title="Auto-Route PCB Layout"><Layout size={20} /></button>
+          
+          <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
+          
           <button className={`p-2 rounded transition-all duration-300 relative ${isSimulating ? 'text-green-500 bg-green-50 dark:bg-green-900/20' : !canRunSimulation ? 'text-gray-400 bg-gray-100 dark:bg-gray-800 opacity-50 cursor-not-allowed' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`} onClick={toggleSimulation} disabled={!canRunSimulation} title={playButtonTooltip}>
             {canRunSimulation ? (<Play size={20} className={isSimulating ? "fill-current" : ""} />) : (<AlertCircle size={20} className="text-red-400" />)}
           </button>
