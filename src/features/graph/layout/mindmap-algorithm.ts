@@ -1,6 +1,7 @@
+
 import { NodeData, EdgeData } from '../types';
 
-// --- Configuration ---
+// --- Configuration Constants ---
 const HORIZONTAL_GAP = 300; // Distance between parent and child (X axis)
 const VERTICAL_GAP = 50;    // Minimum distance between sibling nodes (Y axis)
 const ROOT_MARGIN = 100;    // Extra space around the central topic
@@ -12,22 +13,25 @@ interface TreeNode {
   width: number;
   height: number;
   // Layout properties
-  subtreeHeight: number; // Total height of this node + all descendants
+  subtreeHeight: number; // Total height required for this node and all its descendants
   x: number;
   y: number;
-  side?: 'left' | 'right'; // Which side of the root this branch belongs to
 }
 
 /**
- * Helper to find a smart position for a new node near its parent.
- * Used when manually adding nodes via context menu.
+ * Calculates a 'smart' position for a new node relative to its parent.
+ * This is a pure function used when manually adding nodes via context menu.
+ * 
+ * @param allNodes - Current list of nodes (not used in current heuristic but kept for collision future-proofing)
+ * @param parent - The source node
+ * @param side - The side where the new node is being added
+ * @returns {x, y} coordinates
  */
 export const findSmartPosition = (
   allNodes: NodeData[],
   parent: NodeData,
   side: 'left'|'right'|'top'|'bottom'
 ): { x: number, y: number } => {
-  // Simple heuristic for manual addition
   const dirX = side === 'left' ? -1 : (side === 'right' ? 1 : 0);
   const dirY = side === 'top' ? -1 : (side === 'bottom' ? 1 : 0);
   
@@ -38,7 +42,8 @@ export const findSmartPosition = (
 };
 
 /**
- * 1. Build Tree Structure from flat arrays
+ * Builds a Tree Structure from flat node/edge arrays.
+ * Handles disconnected graphs by finding the most likely root.
  */
 const buildTree = (nodes: NodeData[], edges: EdgeData[]): { root: TreeNode | undefined, map: Map<string, TreeNode> } => {
   const map = new Map<string, TreeNode>();
@@ -57,8 +62,7 @@ const buildTree = (nodes: NodeData[], edges: EdgeData[]): { root: TreeNode | und
     });
   });
 
-  // Connect children
-  // Note: We assume edges go Source -> Target (Parent -> Child)
+  // Connect children (Edges are directed: Source -> Target)
   edges.forEach(e => {
     const parent = map.get(e.source);
     const child = map.get(e.target);
@@ -67,13 +71,15 @@ const buildTree = (nodes: NodeData[], edges: EdgeData[]): { root: TreeNode | und
     }
   });
 
-  // Find Root (The node with 'root' ID or the one with no incoming edges)
+  // Identify Root
   let root = map.get('root');
   
   if (!root) {
+      // Heuristic: Node with no incoming edges is a likely root
       const childrenIds = new Set(edges.map(e => e.target));
       const potentialRoots = nodes.filter(n => !childrenIds.has(n.id));
-      // Prioritize "Central Topic" label if ID is not 'root'
+      
+      // Secondary Heuristic: Look for "Central Topic" label
       const candidate = potentialRoots.find(n => n.label.toLowerCase().includes('central')) || potentialRoots[0];
       
       if (candidate) {
@@ -81,14 +87,12 @@ const buildTree = (nodes: NodeData[], edges: EdgeData[]): { root: TreeNode | und
       }
   }
   
-  // Handle circular dependencies or disconnected graphs roughly
-  // (We just layout the main tree found from the identified root)
   return { root, map };
 };
 
 /**
- * 2. Calculate Subtree Dimensions (Bottom-Up)
- * Determines how much vertical space each branch needs.
+ * Recursively calculates the vertical space required for each subtree.
+ * This is a Bottom-Up pass.
  */
 const calculateDimensions = (node: TreeNode) => {
   if (node.children.length === 0) {
@@ -96,41 +100,39 @@ const calculateDimensions = (node: TreeNode) => {
     return;
   }
 
-  // Recurse
   let childrenTotalHeight = 0;
   node.children.forEach(child => {
     calculateDimensions(child);
     childrenTotalHeight += child.subtreeHeight;
   });
 
-  // The node's height is the max of (Its own height, Sum of children heights)
-  // We center the parent relative to children, so we need enough space for whichever is bigger.
-  // Actually, for strict non-overlap, the subtree height is the sum of children heights
-  // (if children exist), because the parent sits "next" to them, not "containing" them vertically 
-  // in a standard mind map (Left-Right).
+  // The space needed is the max of the node's own height or the stack of its children
   node.subtreeHeight = Math.max(node.height + VERTICAL_GAP, childrenTotalHeight);
 };
 
 /**
- * 3. Position Nodes (Top-Down)
+ * Recursively assigns X/Y coordinates to nodes based on dimensions.
+ * This is a Top-Down pass.
+ * 
+ * @param node - Current tree node
+ * @param x - Calculated X position for this node (anchor)
+ * @param yCenter - The vertical center point available for this node/subtree
+ * @param direction - 1 for Right, -1 for Left (Standard Mind Map flow)
  */
 const layoutBranch = (node: TreeNode, x: number, yCenter: number, direction: -1 | 1) => {
-  // Set current node position
-  // yCenter is the vertical center of the available space for this subtree
   node.x = x;
   node.y = yCenter - (node.height / 2);
 
   if (node.children.length === 0) return;
 
-  // Calculate starting Y for children block
-  // The children block has total height `node.subtreeHeight` (roughly), or strictly sum of children.subtreeHeight
   const totalChildrenHeight = node.children.reduce((acc, c) => acc + c.subtreeHeight, 0);
-  
   let currentChildY = yCenter - (totalChildrenHeight / 2);
 
   node.children.forEach(child => {
     const childCenter = currentChildY + (child.subtreeHeight / 2);
     
+    // Position child horizontally spaced from parent
+    // If direction is Left (-1), we subtract the gap
     layoutBranch(
       child, 
       x + (direction * HORIZONTAL_GAP), 
@@ -143,72 +145,11 @@ const layoutBranch = (node: TreeNode, x: number, yCenter: number, direction: -1 
 };
 
 /**
- * Main Layout Function
+ * Helper specifically for Left-side layout logic.
+ * Ensures nodes grow outwards to the left correctly.
  */
-export const calculateMindMapLayout = (nodes: NodeData[], edges: EdgeData[]): NodeData[] => {
-  if (nodes.length === 0) return [];
-
-  const { root, map } = buildTree(nodes, edges);
-  if (!root) return nodes; // Should not happen in normal usage
-
-  // 1. Separate Root Children into Left and Right lists to balance the tree
-  // We can alternate them, or split by half. Alternating usually looks better balanced.
-  const leftChildren: TreeNode[] = [];
-  const rightChildren: TreeNode[] = [];
-
-  root.children.forEach((child, index) => {
-    if (index % 2 === 0) rightChildren.push(child);
-    else leftChildren.push(child);
-  });
-
-  // 2. Assign these temporary lists back to "virtual" root children for calculation
-  // We calculate dimensions for the left set and right set independently
-  
-  // Calculate dimensions for all sub-nodes first
-  root.children.forEach(c => calculateDimensions(c));
-
-  const totalRightHeight = rightChildren.reduce((acc, c) => acc + c.subtreeHeight, 0);
-  const totalLeftHeight = leftChildren.reduce((acc, c) => acc + c.subtreeHeight, 0);
-
-  // 3. Position Root at Center (0,0 or preserve current if wanted, let's reset to 0,0 for clean layout)
-  // Or keep root where it is? Usually Auto-Layout recenters relative to root.
-  root.x = root.data.position.x;
-  root.y = root.data.position.y;
-  const rootCx = root.x + (root.width / 2);
-  const rootCy = root.y + (root.height / 2);
-
-  // 4. Layout Right Side
-  let currentY = rootCy - (totalRightHeight / 2);
-  rightChildren.forEach(child => {
-    const childCenter = currentY + (child.subtreeHeight / 2);
-    layoutBranch(child, root.x + root.width + ROOT_MARGIN, childCenter, 1);
-    currentY += child.subtreeHeight;
-  });
-
-  // 5. Layout Left Side
-  currentY = rootCy - (totalLeftHeight / 2);
-  leftChildren.forEach(child => {
-    const childCenter = currentY + (child.subtreeHeight / 2);
-    // For left side, x is: RootX - Margin - ChildWidth
-    // But layoutBranch sets 'x' as the left edge.
-    // If we want the node to END at RootX - Margin, its X is RootX - Margin - NodeWidth.
-    // However, our recursive layoutBranch logic assumes X is the "start" in direction.
-    // Let's modify logic slightly: The `x` passed to layoutBranch is the Anchor X.
-    
-    // We need to pass the calculated X.
-    // Since width is variable, we pass the "Anchor" column X.
-    // layoutBranch(child, root.x - ROOT_MARGIN - child.width, childCenter, -1);
-    
-    // To keep recursion simple with variable widths, let's do a specialized left layout or just fix X after.
-    // Better: Standard layoutBranch assumes growing RIGHT. 
-    // We can write a specific layoutBranchLeft or simply allow direction logic to subtract width inside.
-    
-    layoutBranchLeft(child, root.x - ROOT_MARGIN, childCenter);
-    currentY += child.subtreeHeight;
-  });
-
-  // Helper for Left side specific coordinates
-  function layoutBranchLeft(node: TreeNode, rightAnchorX: number, yCenter: number) {
+function layoutBranchLeft(node: TreeNode, rightAnchorX: number, yCenter: number) {
+     // Align right edge of node to the anchor
      node.x = rightAnchorX - node.width;
      node.y = yCenter - (node.height / 2);
      
@@ -219,14 +160,69 @@ export const calculateMindMapLayout = (nodes: NodeData[], edges: EdgeData[]): No
      
      node.children.forEach(child => {
          const cCenter = curY + (child.subtreeHeight / 2);
-         layoutBranchLeft(child, node.x - HORIZONTAL_GAP + (node.width - child.width), cCenter); // Align somewhat or just shift
-         // Better: Left anchor of parent minus gap is Right anchor of child
+         // The child's Right Anchor is this node's Left Edge minus Gap
          layoutBranchLeft(child, node.x - HORIZONTAL_GAP, cCenter);
          curY += child.subtreeHeight;
      });
-  }
+}
 
-  // 6. Map back to flat NodeData
+/**
+ * Main Layout Algorithm Entry Point.
+ * Implements a Balanced Mind Map Layout (Radial-ish).
+ * 
+ * Strategy:
+ * 1. Identify Root.
+ * 2. Split root's children into Left and Right lists to balance visual weight.
+ * 3. Calculate space requirements for all subtrees.
+ * 4. Layout Right side (Standard Tree).
+ * 5. Layout Left side (Mirrored Tree).
+ * 6. Handle orphans (disconnected nodes).
+ */
+export const calculateMindMapLayout = (nodes: NodeData[], edges: EdgeData[]): NodeData[] => {
+  if (nodes.length === 0) return [];
+
+  const { root, map } = buildTree(nodes, edges);
+  if (!root) return nodes;
+
+  // 1. Balance the Tree
+  const leftChildren: TreeNode[] = [];
+  const rightChildren: TreeNode[] = [];
+
+  root.children.forEach((child, index) => {
+    // Simple alternating strategy for balance
+    if (index % 2 === 0) rightChildren.push(child);
+    else leftChildren.push(child);
+  });
+
+  // 2. Measure
+  root.children.forEach(c => calculateDimensions(c));
+
+  const totalRightHeight = rightChildren.reduce((acc, c) => acc + c.subtreeHeight, 0);
+  const totalLeftHeight = leftChildren.reduce((acc, c) => acc + c.subtreeHeight, 0);
+
+  // 3. Position Root
+  // We keep root where the user placed it (or 0,0 if fresh)
+  root.x = root.data.position.x;
+  root.y = root.data.position.y;
+  const rootCy = root.y + (root.height / 2);
+
+  // 4. Layout Right
+  let currentY = rootCy - (totalRightHeight / 2);
+  rightChildren.forEach(child => {
+    const childCenter = currentY + (child.subtreeHeight / 2);
+    layoutBranch(child, root.x + root.width + ROOT_MARGIN, childCenter, 1);
+    currentY += child.subtreeHeight;
+  });
+
+  // 5. Layout Left
+  currentY = rootCy - (totalLeftHeight / 2);
+  leftChildren.forEach(child => {
+    const childCenter = currentY + (child.subtreeHeight / 2);
+    layoutBranchLeft(child, root.x - ROOT_MARGIN, childCenter);
+    currentY += child.subtreeHeight;
+  });
+
+  // 6. Map to Result
   const result: NodeData[] = [];
   map.forEach(treeNode => {
     result.push({
@@ -235,8 +231,7 @@ export const calculateMindMapLayout = (nodes: NodeData[], edges: EdgeData[]): No
     });
   });
 
-  // Add back any disconnected nodes (orphans) that weren't in the tree
-  // We place them in a stack below the graph so they aren't lost
+  // 7. Handle Orphans (Stack below graph)
   const processedIds = new Set(result.map(n => n.id));
   let orphanY = root.y + Math.max(totalRightHeight, totalLeftHeight) + 200;
   
