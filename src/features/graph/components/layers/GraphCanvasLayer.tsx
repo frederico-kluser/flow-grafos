@@ -4,6 +4,7 @@ import { EdgeData, NodeData, EditorMode, ConnectionDraft } from '../../types';
 import { ViewportTransform } from '../../../../shared/types/common';
 import { getHandlePosition } from '../../utils/layout';
 import { BLOCK_REGISTRY } from '../../config/blocks';
+import { getRelativeHandleSide } from '../../../../shared/utils/geometry';
 
 interface GraphCanvasLayerProps {
   nodes: NodeData[]; // All nodes (needed for layout calculation even if hidden)
@@ -49,12 +50,28 @@ export const GraphCanvasLayer = memo(({
           const source = nodes.find((n) => n.id === edge.source);
           const target = nodes.find((n) => n.id === edge.target);
           
-          // Even if target is hidden in NodeLayer, we need it here to draw the "stub" or full line
           if (!source || !target) return null;
           
           const isOmni = mode === 'mindmap'; 
-          let sSide: any = edge.sourceHandleSide || (isOmni ? 'right' : 'right');
-          let tSide: any = edge.targetHandleSide || (isOmni ? 'left' : 'left');
+          
+          // DYNAMIC SIDE CALCULATION
+          // Instead of trusting the edge data, we calculate the geometric optimal side
+          // This creates the effect of the handle "following" the target node
+          let sSide: any = edge.sourceHandleSide;
+          let tSide: any = edge.targetHandleSide;
+
+          if (isOmni) {
+             const targetCenter = { x: target.position.x + target.width/2, y: target.position.y + target.height/2 };
+             sSide = getRelativeHandleSide(source.position, targetCenter, { width: source.width, height: source.height });
+             
+             // For target, it's the opposite logic (target connecting back to source)
+             const sourceCenter = { x: source.position.x + source.width/2, y: source.position.y + source.height/2 };
+             tSide = getRelativeHandleSide(target.position, sourceCenter, { width: target.width, height: target.height });
+          } else {
+             // Fallback for strict flow mode
+             if (!sSide) sSide = 'right';
+             if (!tSide) tSide = 'left';
+          }
 
           const start = resolveHandlePos(source, sSide, edge.sourceHandle);
           const end = resolveHandlePos(target, tSide, edge.targetHandle);

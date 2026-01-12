@@ -7,6 +7,7 @@ import { useGraphInteractions } from './hooks/use-graph-interactions';
 import { useViewport } from '../../hooks/useViewport';
 import { useTheme } from '../../hooks/useTheme';
 import { useGraphValidation } from '../../hooks/useGraphValidation';
+import { useLanguage } from '../../hooks/useLanguage';
 
 import { generateId } from '../../shared/utils/id-generator';
 import { calculateAutoLayout } from './utils/auto-layout';
@@ -28,7 +29,7 @@ import { findSmartPosition } from './layout/mindmap-algorithm';
 
 // AI Integration
 import { AIAssistant } from '../../components/organisms/AIAssistant';
-import { generateMindMapStructure, AIInteractiveResponse, AIPlanOption, ChatMessage } from '../ai/gemini';
+import { generateMindMapStructure, AIInteractiveResponse, AIPlanOption } from '../ai/gemini';
 
 export const GraphEditor: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -41,6 +42,7 @@ export const GraphEditor: React.FC = () => {
 
   const { transform, pan, zoom, reset, setTransform } = useViewport();
   const { isDark, toggleTheme } = useTheme();
+  const { language, changeLanguage, t } = useLanguage();
   
   const { mode } = useGraphMode({ nodes, edges, viewport: transform, loadGraph, setTransform });
   const { isValid, validationErrors } = useGraphValidation(nodes, edges);
@@ -52,7 +54,7 @@ export const GraphEditor: React.FC = () => {
   
   // AI State
   const [isAIProcessing, setIsAIProcessing] = useState(false);
-  const [aiHistory, setAiHistory] = useState<ChatMessage[]>([]);
+  
   // Use a ref to access latest nodes inside async AI callbacks without dependency cycles
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
@@ -81,6 +83,42 @@ export const GraphEditor: React.FC = () => {
         loadGraph(savedProject);
         setTransform(savedProject.viewport);
         if (savedProject.config?.backgroundColor) setCustomBgColor(savedProject.config.backgroundColor);
+      } else {
+        // --- NEW PROJECT INITIALIZATION (CENTERED) ---
+        // If no saved project, initialize a centered Mind Map
+        const nodeW = 256;
+        const nodeH = 100;
+        
+        // We place the node at World 0,0
+        const rootNode: NodeData = {
+            id: 'root',
+            type: 'mindmap_node',
+            label: 'Central Topic',
+            position: { x: 0, y: 0 },
+            width: nodeW,
+            height: nodeH,
+            handles: { top: 1, bottom: 1, left: 1, right: 1 },
+            inputs: 0, outputs: 0,
+            color: '#6366f1'
+        };
+
+        // We center the Viewport relative to World 0,0
+        // Viewport X = (ScreenWidth / 2) - (NodeX + NodeWidth/2)
+        // Since Node is at 0,0, we simply offset by half screen minus half node
+        const viewportX = (window.innerWidth / 2) - (nodeW / 2);
+        const viewportY = (window.innerHeight / 2) - (nodeH / 2);
+
+        const initialView = { x: viewportX, y: viewportY, zoom: 1 };
+
+        loadGraph({
+          version: "1.0.0",
+          metadata: { name: "New Mind Map", createdAt: Date.now(), lastModified: Date.now() },
+          viewport: initialView,
+          nodes: [rootNode],
+          edges: [],
+          mode: 'mindmap'
+        });
+        setTransform(initialView);
       }
       setIsLoaded(true);
     };
@@ -114,12 +152,10 @@ export const GraphEditor: React.FC = () => {
   // --- AI HANDLER (INITIAL START) ---
   const handleAIGenerate = async (prompt: string): Promise<AIInteractiveResponse | null> => {
     setIsAIProcessing(true);
-    // New conversation started, reset history
-    setAiHistory([]); 
     
     try {
-        // Just send current context and prompt. No interview history needed for single shot.
-        const result = await generateMindMapStructure(prompt, nodesRef.current, edgesRef.current, []);
+        // Pass language explicitly to AI
+        const result = await generateMindMapStructure(prompt, nodesRef.current, edgesRef.current, language);
         
         return result;
     } catch (error) {
@@ -139,18 +175,29 @@ export const GraphEditor: React.FC = () => {
       const newNodes = option.nodes;
       const newEdges = option.edges;
 
-      const mergedNodes = [...nodesRef.current];
+      // REMOVE DEFAULT PLACEHOLDER NODES
+      // Identifying "Central Topic" nodes that are likely default/empty placeholders
+      // to prevent them from becoming orphans after AI generates a new structure.
+      const currentNodes = [...nodesRef.current];
+      const placeholderIds = currentNodes
+        .filter(n => n.id === 'root' || n.label === 'Central Topic' || n.label === 'Tópico Central')
+        .map(n => n.id);
+
+      // If user has edited the Central Topic (added edges), we might want to keep it?
+      // But usually "Generate Mind Map" implies a new structure.
+      // We safely filter them out from the merge base.
+      let mergedNodes = currentNodes.filter(n => !placeholderIds.includes(n.id));
+      let mergedEdges = [...edgesRef.current].filter(e => !placeholderIds.includes(e.source) && !placeholderIds.includes(e.target));
+
       newNodes.forEach(nn => {
           const exists = mergedNodes.findIndex(n => n.id === nn.id);
           if (exists === -1) {
               mergedNodes.push(nn);
           } else {
-              // Update existing if needed (rare in this logic, but good for safety)
               mergedNodes[exists] = { ...mergedNodes[exists], ...nn };
           }
       });
 
-      const mergedEdges = [...edgesRef.current];
       newEdges.forEach(ne => {
           const exists = mergedEdges.some(e => e.source === ne.source && e.target === ne.target);
           if (!exists) mergedEdges.push(ne);
@@ -171,7 +218,6 @@ export const GraphEditor: React.FC = () => {
           config: { backgroundColor: customBgColor }
       });
 
-      // SINGLE SHOT: We do NOT trigger another AI turn. We return null to close the UI.
       setIsAIProcessing(false);
       return null; 
   };
@@ -291,13 +337,27 @@ export const GraphEditor: React.FC = () => {
           onGenerate={handleAIGenerate} 
           isProcessing={isAIProcessing}
           onApplyOption={handleApplyAIOption}
+          t={t} // Pass translation helper
       />
 
-      {contextMenu && <><div className="absolute inset-0 z-40" onMouseDown={(e) => { e.stopPropagation(); setCtxMenu(null); }} /><ContextMenu position={{x:contextMenu.x, y:contextMenu.y}} mode={mode} onClose={()=>setCtxMenu(null)} type={contextMenu.type} onDeleteNode={()=>{if(contextMenu.nodeId) removeNodes([contextMenu.nodeId])}} onEditNode={()=>{if(contextMenu.nodeId) setEditingNode(contextMenu.nodeId)}} onAddNode={(t, l) => addNode({id: generateId(), type:t, label:l, position:contextMenu.worldPos, width:256, height:100, inputs:0, outputs:0})} onColorChange={(color) => { if(contextMenu.nodeId) updateNodeData(contextMenu.nodeId, { color }); }} /></>}
+      {contextMenu && <><div className="absolute inset-0 z-40" onMouseDown={(e) => { e.stopPropagation(); setCtxMenu(null); }} /><ContextMenu t={t} position={{x:contextMenu.x, y:contextMenu.y}} mode={mode} onClose={()=>setCtxMenu(null)} type={contextMenu.type} onDeleteNode={()=>{if(contextMenu.nodeId) removeNodes([contextMenu.nodeId])}} onEditNode={()=>{if(contextMenu.nodeId) setEditingNode(contextMenu.nodeId)}} onAddNode={(t, l) => addNode({id: generateId(), type:t, label:l, position:contextMenu.worldPos, width:256, height:100, inputs:0, outputs:0})} onColorChange={(color) => { if(contextMenu.nodeId) updateNodeData(contextMenu.nodeId, { color }); }} /></>}
       
-      {editingNode && <EditNodeModal node={nodes.find(n=>n.id===editingNode)!} isOpen={!!editingNode} onClose={()=>setEditingNode(null)} onSave={(id, l, t, d, c) => { const def = BLOCK_REGISTRY[t]; updateNodeData(id, { label: l, type: t, data: d, color: c, inputs: def?.connectors.left, outputs: def?.connectors.right }); }} />}
+      {editingNode && <EditNodeModal t={t} node={nodes.find(n=>n.id===editingNode)!} isOpen={!!editingNode} onClose={()=>setEditingNode(null)} onSave={(id, l, t, d, c) => { const def = BLOCK_REGISTRY[t]; updateNodeData(id, { label: l, type: t, data: d, color: c, inputs: def?.connectors.left, outputs: def?.connectors.right }); }} />}
       
-      <GraphControls isDark={isDark} toggleTheme={toggleTheme} isSimulating={isSimulating} canRunSimulation={isValid} toggleSimulation={()=>setIsSimulating(p=>!p)} validationErrors={validationErrors} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onZoomIn={()=>zoom(0.1)} onZoomOut={()=>zoom(-0.1)} onResetView={reset} onAutoLayout={()=> { pushSnapshot(); updateNodes(() => calculateAutoLayout(nodes, edges, 'mindmap')); reset(); }} getNodeLabel={id=>nodes.find(n=>n.id===id)?.label||''} onUpload={handleUpload} onDownload={handleDownload} currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} />
+      <GraphControls 
+        isDark={isDark} toggleTheme={toggleTheme} isSimulating={isSimulating} canRunSimulation={isValid} 
+        toggleSimulation={()=>setIsSimulating(p=>!p)} validationErrors={validationErrors} 
+        canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} 
+        onZoomIn={()=>zoom(0.1)} onZoomOut={()=>zoom(-0.1)} onResetView={reset} 
+        onAutoLayout={()=> { pushSnapshot(); updateNodes(() => calculateAutoLayout(nodes, edges, 'mindmap')); reset(); }} 
+        getNodeLabel={id=>nodes.find(n=>n.id===id)?.label||''} 
+        onUpload={handleUpload} onDownload={handleDownload} 
+        currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} 
+        // Language Props
+        currentLanguage={language}
+        onLanguageChange={changeLanguage}
+        t={t}
+      />
     </div>
   );
 };

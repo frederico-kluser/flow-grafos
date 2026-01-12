@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Settings, Play, AlertCircle, Undo2, Redo2, Plus, Minus, Maximize, Layout } from 'lucide-react';
 import { SettingsPanel } from './SettingsPanel';
+import { Language } from '../../i18n/locales';
 
 interface ValidationError {
   id: string;
@@ -21,18 +22,24 @@ interface GraphControlsProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetView: () => void;
-  onAutoLayout: () => void; // New Prop
+  onAutoLayout: () => void; 
   getNodeLabel: (id: string) => string;
   onUpload: (file: File) => void;
   onDownload: () => void;
   currentBgColor: string | null | undefined;
   onBgColorChange: (color: string | null) => void;
+  
+  // Language Support
+  currentLanguage: Language;
+  onLanguageChange: (lang: Language) => void;
+  t: (key: any) => string;
 }
 
 export const GraphControls: React.FC<GraphControlsProps> = ({
   isDark, toggleTheme, isSimulating, canRunSimulation, toggleSimulation, validationErrors,
   canUndo, canRedo, onUndo, onRedo, onZoomIn, onZoomOut, onResetView, onAutoLayout, getNodeLabel,
-  onUpload, onDownload, currentBgColor, onBgColorChange
+  onUpload, onDownload, currentBgColor, onBgColorChange,
+  currentLanguage, onLanguageChange, t
 }) => {
   const [showSettings, setShowSettings] = useState(false);
   const playButtonTooltip = canRunSimulation ? "Simulate Run" : "Cannot run:\n" + validationErrors.map(e => `- ${getNodeLabel(e.id)}: ${e.message}`).join('\n');
@@ -43,6 +50,7 @@ export const GraphControls: React.FC<GraphControlsProps> = ({
           <SettingsPanel
             isDark={isDark} toggleTheme={toggleTheme} onUpload={onUpload} onDownload={onDownload}
             currentBgColor={currentBgColor} onBgColorChange={onBgColorChange} onClose={() => setShowSettings(false)}
+            currentLanguage={currentLanguage} onLanguageChange={onLanguageChange} t={t}
           />
       )}
       <div className="absolute bottom-6 right-6 flex flex-col items-end gap-2 pointer-events-none z-50">

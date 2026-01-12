@@ -3,21 +3,8 @@ import { NodeData, EdgeData, ConnectionDraft, FlowProject, HandleSide } from '..
 import { generateId } from '../../../shared/utils/id-generator';
 import { useUndoRedo } from '../../../hooks/useUndoRedo';
 
-// Start with a clean Mind Map Root
-const INITIAL_NODES: NodeData[] = [
-  { 
-    id: 'root', 
-    type: 'mindmap_node', 
-    label: 'Central Topic', 
-    position: { x: 0, y: 0 }, 
-    width: 256, 
-    height: 100, 
-    handles: { top: 1, bottom: 1, left: 1, right: 1 },
-    inputs: 0, 
-    outputs: 0,
-    color: '#6366f1'
-  }
-];
+// Start empty. Initialization logic in GraphEditor will handle creating the centered root node.
+const INITIAL_NODES: NodeData[] = [];
 
 const INITIAL_EDGES: EdgeData[] = [];
 

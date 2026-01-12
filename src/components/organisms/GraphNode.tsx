@@ -11,7 +11,7 @@ import { useNodeResize } from '../../hooks/useNodeResize';
 import { NODE_WIDTH } from '../../shared/constants/layout';
 import { BLOCK_REGISTRY } from '../../features/graph/config/blocks';
 import { getShapeClass } from '../../features/graph/config/shapes';
-import { MessageSquareText } from 'lucide-react';
+import { MessageSquareText, CheckSquare } from 'lucide-react';
 
 interface GraphNodeProps {
   node: NodeData;
@@ -45,6 +45,8 @@ export const GraphNode = memo(({
   
   const imageUrl = node.data?.imageUrl as string | undefined;
   const description = node.data?.description as string | undefined;
+  const checklist = node.data?.checklist;
+  
   // Get shape from data, default to standard
   const shapeClass = getShapeClass(node.data?.shape as string);
 
@@ -52,6 +54,12 @@ export const GraphNode = memo(({
   const rightCount = node.handles?.right ?? node.outputs ?? 0;
   const topCount = node.handles?.top ?? 0;
   const bottomCount = node.handles?.bottom ?? 0;
+
+  // Checklist Calculations
+  const totalItems = checklist?.length || 0;
+  const completedItems = checklist?.filter(i => i.completed).length || 0;
+  const progressPercent = totalItems > 0 ? (completedItems / totalItems) * 100 : 0;
+  const remainingItems = checklist?.filter(i => !i.completed).slice(0, 2) || [];
 
   let containerClasses = `absolute flex flex-col shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_2px_4px_-1px_rgba(0,0,0,0.06)] 
     animate-in fade-in zoom-in-95 duration-200 fill-mode-backwards
@@ -85,19 +93,15 @@ export const GraphNode = memo(({
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Floating Description Toast with GitHub-like Markdown */}
-      {description && (
+      {description && isHovered && !isDragging && (
         <div 
           className={`absolute bottom-[calc(100%-6px)] left-1/2 -translate-x-1/2 
-             w-[600px] max-w-[90vw] max-h-[600px] overflow-y-auto
+             w-[500px] max-w-[80vw] max-h-[400px] overflow-y-auto
              px-6 py-5 rounded-xl shadow-2xl backdrop-blur-md border border-white/10
              bg-[#0d1117]/95 
-             transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] origin-bottom
+             transition-all duration-200 ease-out origin-bottom
              scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent
-             ${isHovered 
-               ? 'opacity-100 scale-100 translate-y-0 visible delay-100' 
-               : 'opacity-0 scale-90 translate-y-4 invisible pointer-events-none duration-200'
-             }
-             z-[200] select-text text-left cursor-auto`}
+             z-[200] select-text text-left cursor-auto animate-in zoom-in-95 fade-in slide-in-from-bottom-2`}
           onWheel={(e) => e.stopPropagation()} 
           onMouseDown={(e) => e.stopPropagation()} 
         >
@@ -107,17 +111,15 @@ export const GraphNode = memo(({
         </div>
       )}
 
-      {/* Description Indicator */}
-      {description && (
+      {/* Indicator icon if description exists but user is not hovering mainly to trigger popup */}
+      {description && !isHovered && (
         <div 
-          className="absolute -top-2.5 right-6 z-[55] 
-                     bg-sky-500 text-white p-1.5 rounded-full 
-                     shadow-sm border-2 border-white dark:border-gray-800 
-                     flex items-center justify-center 
-                     animate-in zoom-in duration-200"
-          title="Has comments"
+          className="absolute -top-2 right-4 z-[55] 
+                     bg-sky-500 text-white p-1 rounded-full 
+                     shadow-sm border border-white dark:border-gray-800 
+                     flex items-center justify-center animate-in zoom-in"
         >
-          <MessageSquareText size={10} fill="currentColor" strokeWidth={3} />
+          <MessageSquareText size={8} fill="currentColor" strokeWidth={3} />
         </div>
       )}
 
@@ -128,22 +130,63 @@ export const GraphNode = memo(({
         </>
       )}
 
-      {/* Header inherits rounded style via parent overflow or explicit logic if needed. 
-          For most shapes, overflow-visible handles are needed, so we don't clip.
-          We might need to adjust header radius manually for complex shapes, but border-radius inheritance usually works on first child if parent has bg.
-      */}
       <NodeHeader label={node.label} type={node.type} customColor={node.color} parentShapeClass={shapeClass} />
 
-      <div className="p-4 relative min-h-[60px] flex flex-col gap-2">
-        {imageUrl ? (
-           <div className="w-full rounded-lg overflow-hidden border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+      {/* Content Body - Replaced Skeleton with Useful Content */}
+      <div className="px-4 py-3 flex flex-col gap-2 min-h-[40px] justify-center">
+        {imageUrl && (
+           <div className="w-full rounded-lg overflow-hidden border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 mb-1">
              <img src={imageUrl} alt="Node attachment" className="w-full h-auto max-h-48 object-cover" draggable={false} />
            </div>
-        ) : (
-          <div className="space-y-2">
-             <div className={`h-2 w-3/4 rounded ${isError ? 'bg-red-200 dark:bg-red-800/50' : 'bg-gray-100 dark:bg-gray-700'}`} />
-             <div className={`h-2 w-1/2 rounded ${isError ? 'bg-red-200 dark:bg-red-800/50' : 'bg-gray-100 dark:bg-gray-700'}`} />
+        )}
+        
+        {/* Checklist Widget - Priority View */}
+        {totalItems > 0 && (
+          <div className="mb-1 w-full">
+             <div className="flex items-center justify-between text-[10px] text-gray-500 dark:text-gray-400 mb-1 font-semibold uppercase tracking-wide">
+                 <span className="flex items-center gap-1"><CheckSquare size={10} /> Checklist</span>
+                 <span>{completedItems}/{totalItems}</span>
+             </div>
+             {/* Progress Bar */}
+             <div className="h-1.5 w-full bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden mb-2">
+                 <div 
+                    className="h-full bg-blue-500 transition-all duration-500 ease-out" 
+                    style={{ width: `${progressPercent}%` }}
+                 />
+             </div>
+             {/* Next Items Preview */}
+             {remainingItems.length > 0 ? (
+                 <div className="space-y-1">
+                     {remainingItems.map(item => (
+                         <div key={item.id} className="flex items-start gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                             <div className="min-w-[10px] min-h-[10px] mt-0.5 border border-gray-300 dark:border-gray-600 rounded-sm" />
+                             <span className="truncate">{item.text}</span>
+                         </div>
+                     ))}
+                     {totalItems - completedItems > 2 && (
+                         <div className="text-[9px] text-gray-400 pl-4">+{totalItems - completedItems - 2} more...</div>
+                     )}
+                 </div>
+             ) : (
+                <div className="text-xs text-green-600 dark:text-green-400 font-medium flex items-center gap-1">
+                    <CheckSquare size={12} /> All completed!
+                </div>
+             )}
           </div>
+        )}
+
+        {/* Description Snippet (Only if no checklist or as secondary info) */}
+        {!totalItems && description ? (
+           <div className="text-xs text-gray-500 dark:text-gray-400 font-medium leading-relaxed line-clamp-3 select-none">
+              {/* Show a preview of text, stripping complex markdown for the preview card */}
+              {description.replace(/[#*_\[\]`]/g, '')}
+           </div>
+        ) : (
+           !imageUrl && !totalItems && (
+             <div className="h-4 flex items-center justify-center opacity-0 group-hover:opacity-40 transition-opacity">
+                <span className="text-[10px] uppercase font-bold text-gray-400 select-none tracking-wider">Double click to edit</span>
+             </div>
+           )
         )}
       </div>
 

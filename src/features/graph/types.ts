@@ -30,6 +30,12 @@ export interface BlockDefinition {
   mode: EditorMode;
 }
 
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  completed: boolean;
+}
+
 export interface NodeData {
   id: string;
   type: NodeType;
@@ -43,7 +49,13 @@ export interface NodeData {
   handles?: Partial<ConnectorConfig>;
   // Custom user-defined color overrides the block theme
   color?: string; 
-  data?: Record<string, unknown>;
+  data?: {
+    description?: string;
+    imageUrl?: string;
+    shape?: string;
+    checklist?: ChecklistItem[];
+    [key: string]: any;
+  };
   status?: NodeStatus;
   executionTime?: string;
   badges?: {

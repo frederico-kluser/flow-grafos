@@ -2,10 +2,13 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { NodeData, EdgeData } from "../graph/types";
 import { generateId } from "../../shared/utils/id-generator";
 
-// Initialize Gemini Client
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Initialize Gemini Client safely
+const ai = process.env.API_KEY 
+  ? new GoogleGenAI({ apiKey: process.env.API_KEY })
+  : null;
 
-const MODEL_NAME = "gemini-3-flash-preview";
+const TEXT_MODEL_NAME = "gemini-3-flash-preview";
+const IMAGE_MODEL_NAME = "gemini-2.5-flash-image";
 
 export interface AIPlanOption {
   label: string;
@@ -20,73 +23,231 @@ export interface AIInteractiveResponse {
   isFinal?: boolean;
 }
 
-export interface ChatMessage {
-  role: 'user' | 'model';
-  text: string;
-}
-
 // --- SCIENTIFIC KNOWLEDGE BASE ---
 const EXPERT_KNOWLEDGE = `
 **COGNITIVE SCIENCE & VISUALIZATION PROTOCOLS**:
 
 1. **Dual Coding Theory (Paivio)**: 
-   - Combine verbal labels with distinct visual shapes to double retention pathways.
-   - USE 'shape' properties strategically: 
-     - 'pill' for Core Concepts (Stand out).
-     - 'standard' for Data/Facts.
-     - 'message' for Comments/Insights.
-     - 'square' for Rigid Definitions.
+   - Combine verbal labels with distinct visual shapes AND IMAGES to double retention pathways.
+   - **Visual Anchor Strategy**: Only ~20% of nodes should have images to avoid clutter (Extrinsic Load). Use images for:
+     - Root Topics (Central Idea).
+     - Category Headers.
+     - Concrete, memorable examples.
 
 2. **Cognitive Load Theory (Sweller)**:
-   - **Chunking**: Never exceed 5-7 items per parent node. If more, create a sub-category node.
-   - **Hierarchy**: General concepts at top/center, specific details at periphery.
+   - **Chunking**: Never exceed 5-7 items per parent node.
+   - **Hierarchy**: General concepts at top/center.
 
 3. **Gestalt Principles**:
-   - **Similarity**: Use the same 'color' for nodes in the same semantic branch to imply relationship.
-   - **Proximity**: Group related ideas physically close (layout engine handles this, but structure matters).
+   - **Similarity**: Use consistent 'color' and 'shape' for semantic branches.
+   - **Uniformity**: All generated images must follow a SINGLE consistent art style (defined by you).
 
 4. **Structural Architectures**:
    - **Radial (Buzan)**: Best for NEW maps. Central Root + 3-5 distinct Primary Branches.
-   - **Hierarchical (Novak)**: Best for DEEPENING a specific topic. Concept -> Connector -> Sub-concept.
-   - **Network**: Cross-linking existing nodes (if context implies connections).
+   - **Hierarchical (Novak)**: Best for DEEPENING a specific topic.
+`;
 
-5. **Color Strategy**:
-   - Use distinct colors (#EF4444, #3B82F6, #10B981, #F59E0B) for different primary branches.
-   - Inherit parent color for children to maintain 'germane load' (schema formation).
+const JSON_INTERFACE = `
+\`\`\`typescript
+interface MindMapResponse {
+  question: string; // Scientific explanation of structure
+  visualTheme: string; // Art style description
+  options: [{
+    label: string; // Action name
+    reasoning: string;
+    nodes: Array<{
+      id: string; // Use existing if attaching, or NEW unique string
+      label: string;
+      description: string; // Markdown supported
+      color: string; // Hex code
+      shape: 'standard' | 'pill' | 'square' | 'soft' | 'message' | 'window' | 'leaf_r' | 'leaf_l' | 'tech' | 'bracket';
+      imagePrompt?: string; // Optional: Describe physical object for image generation
+    }>;
+    edges: Array<{
+      source: string; // Node ID
+      target: string; // Node ID
+      direction: "left" | "right" | "top" | "bottom";
+    }>;
+  }];
+}
+\`\`\`
 `;
 
 /**
- * Generates the SINGLE BEST structural update based on scientific principles.
- * No interview loop. Immediate execution.
+ * Constructs the prompt for generating a node description.
  */
-export const generateMindMapStructure = async (
-  prompt: string,
+export const constructDescriptionPrompt = (
+  nodeLabel: string,
+  context: string,
+  language: string = 'en'
+): string => {
+  return `
+    You are an Expert Technical Writer.
+    
+    **TASK**: Write a concise, markdown-formatted description for a Mind Map node labeled: "${nodeLabel}".
+    **CONTEXT**: ${context}
+    **LANGUAGE**: Write strictly in ${language.toUpperCase()}.
+    
+    **REQUIREMENTS**:
+    - Use bullet points.
+    - Keep it under 80 words.
+    - Focus on definition, key characteristics, or actionable steps related to the label.
+    - Return ONLY the markdown string. No JSON.
+  `;
+};
+
+export const constructMindMapPrompt = (
+  userGoal: string,
   currentNodes: NodeData[] = [],
-  currentEdges: EdgeData[] = [],
-  history: ChatMessage[] = [] // Kept for interface compatibility, but less used in one-shot
-): Promise<AIInteractiveResponse> => {
-  
-  // 1. Analyze Context
-  const isNewMap = currentNodes.length <= 1; // 0 or just Root
-  
+  language: string = 'en'
+): string => {
+  const isNewMap = currentNodes.length <= 1;
   const simpleNodes = currentNodes.map(n => ({ id: n.id, label: n.label, type: n.type }));
   const contextString = isNewMap 
     ? "CONTEXT: STARTING A NEW PROJECT. Canvas is effectively empty." 
     : `CONTEXT: EXPANDING EXISTING MAP. Current Nodes: ${JSON.stringify(simpleNodes)}.`;
 
-  // 2. Define Schema
+  return `
+    You are an **Expert Knowledge Architect**.
+    
+    ${EXPERT_KNOWLEDGE}
+
+    **TARGET LANGUAGE**: ${language.toUpperCase()}
+    
+    **CURRENT STATE**: ${contextString}
+    **USER GOAL**: "${userGoal}"
+
+    **INSTRUCTIONS**:
+    1. **Design** the optimal structure based on Cognitive Science.
+    2. **Language**: OUTPUT ALL CONTENT (Labels, Descriptions, Reasoning) STRICTLY IN ${language.toUpperCase()}.
+    3. **Define a Visual Theme** ('visualTheme') based on the topic.
+    4. **Select Images**: For the Central Topic and 2-3 main pillars, provide a simple 'imagePrompt'.
+    5. **Structure**: Return a SINGLE JSON object matching this TypeScript Interface exactly:
+    ${JSON_INTERFACE}
+    
+    **CRITICAL**: 
+    - Generate NEW unique IDs (e.g. 'n_${Date.now()}_1') for new nodes.
+    - Connect every new node.
+    - RETURN ONLY JSON. NO CONVERSATIONAL TEXT.
+  `;
+};
+
+/**
+ * Robust JSON Extractor using Stack Balancing.
+ * Ignores text before/after the JSON object.
+ */
+export const parseGeneratedJSON = (text: string): any => {
+  // 1. Try to find code block first
+  const codeBlockMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+  const textToParse = codeBlockMatch ? codeBlockMatch[1] : text;
+
+  try {
+    // 2. Fast path
+    return JSON.parse(textToParse);
+  } catch (e) {
+    // 3. Robust Stack Parser
+    let startIndex = -1;
+    let braceCount = 0;
+    let foundStart = false;
+
+    for (let i = 0; i < textToParse.length; i++) {
+        const char = textToParse[i];
+        
+        if (char === '{') {
+            if (!foundStart) {
+                startIndex = i;
+                foundStart = true;
+            }
+            braceCount++;
+        } else if (char === '}') {
+            braceCount--;
+            // If balanced and we started, we found the object
+            if (braceCount === 0 && foundStart) {
+                const jsonCandidate = textToParse.substring(startIndex, i + 1);
+                try {
+                    return JSON.parse(jsonCandidate);
+                } catch (parseError) {
+                    // Continue searching if this one failed (e.g. nested braces inside string edge case, though rare with simple counter)
+                    // Reset for next attempt if this wasn't it
+                    foundStart = false; 
+                    startIndex = -1;
+                    braceCount = 0;
+                }
+            }
+        }
+    }
+    
+    throw new Error("No valid JSON object found in response.");
+  }
+};
+
+const generateIconicImage = async (prompt: string, style: string): Promise<string | undefined> => {
+  if (!ai) return undefined;
+  try {
+    const response = await ai.models.generateContent({
+      model: IMAGE_MODEL_NAME,
+      contents: `Create a simple, low-detail illustration. 
+      Style: ${style}.
+      Subject: ${prompt}. 
+      Background: Solid White or Transparent. 
+      Keep it iconic and clear at small sizes.`,
+      config: { temperature: 0 },
+    });
+
+    if (response.candidates?.[0]?.content?.parts) {
+      for (const part of response.candidates[0].content.parts) {
+        if (part.inlineData && part.inlineData.data) {
+          return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+        }
+      }
+    }
+    return undefined;
+  } catch (error) {
+    console.warn("Failed to generate image for node:", prompt, error);
+    return undefined;
+  }
+};
+
+export const hasAPIKey = () => !!process.env.API_KEY;
+
+export const generateNodeDescription = async (
+  label: string, 
+  context: string,
+  language: string = 'en'
+): Promise<string> => {
+  if (!ai) throw new Error("No API Key");
+  
+  const response = await ai.models.generateContent({
+    model: TEXT_MODEL_NAME,
+    contents: constructDescriptionPrompt(label, context, language),
+  });
+  
+  return response.text || "";
+};
+
+export const generateMindMapStructure = async (
+  prompt: string,
+  currentNodes: NodeData[] = [],
+  currentEdges: EdgeData[] = [],
+  language: string = 'en'
+): Promise<AIInteractiveResponse> => {
+  
+  if (!ai) throw new Error("No API Key");
+
+  const fullPrompt = constructMindMapPrompt(prompt, currentNodes, language);
+
   const responseSchema = {
     type: Type.OBJECT,
     properties: {
-      question: { type: Type.STRING, description: "A brief, 1-sentence scientific explanation of the generated structure (e.g. 'Applied Radial Hierarchy with 4 distinct chunks')." },
+      question: { type: Type.STRING },
+      visualTheme: { type: Type.STRING },
       options: {
         type: Type.ARRAY,
-        description: "Return exactly ONE optimal plan.",
         items: {
           type: Type.OBJECT,
           properties: {
-            label: { type: Type.STRING, description: "Action Name (e.g. 'Generate Core Structure')." },
-            reasoning: { type: Type.STRING, description: "Explain the cognitive science behind this layout (reference Sweller, Paivio, or Gestalt)." },
+            label: { type: Type.STRING },
+            reasoning: { type: Type.STRING },
             nodes: {
               type: Type.ARRAY,
               items: {
@@ -94,9 +255,10 @@ export const generateMindMapStructure = async (
                 properties: {
                   id: { type: Type.STRING },
                   label: { type: Type.STRING },
-                  description: { type: Type.STRING, description: "Markdown content. Keep it concise." },
+                  description: { type: Type.STRING },
                   color: { type: Type.STRING },
-                  shape: { type: Type.STRING, enum: ['standard', 'pill', 'square', 'soft', 'message', 'window', 'leaf_r', 'leaf_l', 'tech', 'bracket'] }
+                  shape: { type: Type.STRING, enum: ['standard', 'pill', 'square', 'soft', 'message', 'window', 'leaf_r', 'leaf_l', 'tech', 'bracket'] },
+                  imagePrompt: { type: Type.STRING }
                 },
                 required: ["id", "label"]
               }
@@ -118,36 +280,12 @@ export const generateMindMapStructure = async (
         }
       }
     },
-    required: ["question", "options"]
+    required: ["question", "options", "visualTheme"]
   };
-
-  const fullPrompt = `
-    You are an **Expert Knowledge Architect** implementing the Science of Learning.
-    
-    ${EXPERT_KNOWLEDGE}
-
-    **CURRENT STATE**:
-    ${contextString}
-
-    **USER GOAL**: "${prompt}"
-
-    **EXECUTION INSTRUCTIONS**:
-    1. **Analyze** the User Goal.
-    2. **Apply** the principles above to design the OPTIMAL structure.
-       - If New Map: Create a 'pill' shape Central Topic (if missing) and 4-6 primary branches using 'standard' or 'soft' shapes. Use distinct colors for each branch.
-       - If Expanding: Identify the most relevant existing node to attach to. If ambiguous, attach to the Root. Create a sub-hierarchy.
-    3. **Content**: Use Markdown in descriptions to add value (lists, bold text).
-    4. **Output**: Generate a single, comprehensive plan in the JSON format. Do not ask questions. Build the map.
-
-    **CRITICAL**: 
-    - Reuse existing node IDs if attaching to them.
-    - Generate NEW unique IDs (e.g. 'n_${Date.now()}_1') for new nodes.
-    - Ensure every new node is connected via an edge.
-  `;
 
   try {
     const response = await ai.models.generateContent({
-      model: MODEL_NAME,
+      model: TEXT_MODEL_NAME,
       contents: fullPrompt,
       config: {
         responseMimeType: "application/json",
@@ -155,33 +293,43 @@ export const generateMindMapStructure = async (
       },
     });
 
-    const rawData = JSON.parse(response.text || "{}") as any;
+    const rawData = parseGeneratedJSON(response.text || "{}");
 
     if (!rawData.options || !Array.isArray(rawData.options)) {
       throw new Error("Invalid AI response structure");
     }
 
-    // Transform to App Types
-    const processedOptions: AIPlanOption[] = rawData.options.map((opt: any) => ({
-      label: opt.label,
-      reasoning: opt.reasoning || "Optimized for cognitive clarity.",
-      nodes: opt.nodes.map((n: any) => ({
-        id: n.id,
-        type: 'mindmap_node',
-        label: n.label,
-        position: { x: 0, y: 0 }, // Layout engine handles this
-        width: 256,
-        height: 100,
-        handles: { top: 1, bottom: 1, left: 1, right: 1 },
-        inputs: 0,
-        outputs: 0,
-        color: n.color || '#6366f1',
-        data: { 
-            description: n.description || '',
-            shape: n.shape || 'standard'
+    const visualTheme = rawData.visualTheme || "Minimalist Vector Icon, Flat Design";
+    const selectedOption = rawData.options[0];
+
+    const hydratedNodes = await Promise.all(selectedOption.nodes.map(async (n: any) => {
+        let imageUrl: string | undefined = undefined;
+        if (n.imagePrompt) {
+            imageUrl = await generateIconicImage(n.imagePrompt, visualTheme);
         }
-      })),
-      edges: opt.edges.map((e: any) => {
+        return {
+            id: n.id,
+            type: 'mindmap_node',
+            label: n.label,
+            position: { x: 0, y: 0 },
+            width: 256,
+            height: 100,
+            handles: { top: 1, bottom: 1, left: 1, right: 1 },
+            inputs: 0, outputs: 0,
+            color: n.color || '#6366f1',
+            data: { 
+                description: n.description || '',
+                shape: n.shape || 'standard',
+                imageUrl: imageUrl 
+            }
+        };
+    }));
+
+    const processedOptions: AIPlanOption[] = [{
+      label: selectedOption.label,
+      reasoning: selectedOption.reasoning,
+      nodes: hydratedNodes,
+      edges: selectedOption.edges.map((e: any) => {
          const dir = e.direction || 'right';
          let sSide: any='right', tSide: any='left';
          switch(dir) {
@@ -198,16 +346,16 @@ export const generateMindMapStructure = async (
             sourceHandleSide: sSide, targetHandleSide: tSide
          };
       })
-    }));
+    }];
 
     return {
       question: rawData.question,
       options: processedOptions,
-      isFinal: true // Always final in one-shot mode
+      isFinal: true
     };
 
   } catch (error) {
     console.error("Gemini AI Error:", error);
-    throw new Error("AI Processing failed.");
+    throw error;
   }
 };
