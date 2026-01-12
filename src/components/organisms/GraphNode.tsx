@@ -1,5 +1,6 @@
 import React, { memo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { ConnectionDraft, NodeData } from '../../features/graph/types';
 import { Badge } from '../atoms/Badge';
 import { NodeStatus } from '../molecules/NodeStatus';
@@ -9,6 +10,7 @@ import { useGraphState } from '../../features/graph/hooks/use-graph-state';
 import { useNodeResize } from '../../hooks/useNodeResize';
 import { NODE_WIDTH } from '../../shared/constants/layout';
 import { BLOCK_REGISTRY } from '../../features/graph/config/blocks';
+import { getShapeClass } from '../../features/graph/config/shapes';
 import { MessageSquareText } from 'lucide-react';
 
 interface GraphNodeProps {
@@ -43,15 +45,17 @@ export const GraphNode = memo(({
   
   const imageUrl = node.data?.imageUrl as string | undefined;
   const description = node.data?.description as string | undefined;
+  // Get shape from data, default to standard
+  const shapeClass = getShapeClass(node.data?.shape as string);
 
   const leftCount = node.handles?.left ?? node.inputs ?? 0;
   const rightCount = node.handles?.right ?? node.outputs ?? 0;
   const topCount = node.handles?.top ?? 0;
   const bottomCount = node.handles?.bottom ?? 0;
 
-  let containerClasses = `absolute flex flex-col rounded-xl shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_2px_4px_-1px_rgba(0,0,0,0.06)] 
+  let containerClasses = `absolute flex flex-col shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_2px_4px_-1px_rgba(0,0,0,0.06)] 
     animate-in fade-in zoom-in-95 duration-200 fill-mode-backwards
-    transition-transform ease-[cubic-bezier(0.2,0.8,0.2,1)] group `;
+    transition-transform ease-[cubic-bezier(0.2,0.8,0.2,1)] group ${shapeClass} `;
 
   if (isError) containerClasses += " bg-red-50 dark:bg-red-900/20 border-2 border-red-500 dark:border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.3)]";
   else containerClasses += " bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700";
@@ -80,24 +84,26 @@ export const GraphNode = memo(({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Floating Description Toast with Markdown */}
+      {/* Floating Description Toast with GitHub-like Markdown */}
       {description && (
         <div 
-          className={`absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 w-[300px]
-             px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md border border-white/10
-             text-sm text-white leading-relaxed tracking-wide
-             bg-gray-900/95 dark:bg-black/90
+          className={`absolute bottom-[calc(100%-6px)] left-1/2 -translate-x-1/2 
+             w-[600px] max-w-[90vw] max-h-[600px] overflow-y-auto
+             px-6 py-5 rounded-xl shadow-2xl backdrop-blur-md border border-white/10
+             bg-[#0d1117]/95 
              transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] origin-bottom
+             scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent
              ${isHovered 
                ? 'opacity-100 scale-100 translate-y-0 visible delay-100' 
-               : 'opacity-0 scale-90 translate-y-2 invisible pointer-events-none duration-200'
+               : 'opacity-0 scale-90 translate-y-4 invisible pointer-events-none duration-200'
              }
-             z-[200] select-none`}
+             z-[200] select-text text-left cursor-auto`}
+          onWheel={(e) => e.stopPropagation()} 
+          onMouseDown={(e) => e.stopPropagation()} 
         >
-           <div className="markdown-content text-gray-100">
-             <ReactMarkdown>{description}</ReactMarkdown>
+           <div className="markdown-body">
+             <ReactMarkdown remarkPlugins={[remarkGfm]}>{description}</ReactMarkdown>
            </div>
-           <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-[6px] border-transparent border-t-gray-900/95 dark:border-t-black/90" />
         </div>
       )}
 
@@ -122,7 +128,11 @@ export const GraphNode = memo(({
         </>
       )}
 
-      <NodeHeader label={node.label} type={node.type} customColor={node.color} />
+      {/* Header inherits rounded style via parent overflow or explicit logic if needed. 
+          For most shapes, overflow-visible handles are needed, so we don't clip.
+          We might need to adjust header radius manually for complex shapes, but border-radius inheritance usually works on first child if parent has bg.
+      */}
+      <NodeHeader label={node.label} type={node.type} customColor={node.color} parentShapeClass={shapeClass} />
 
       <div className="p-4 relative min-h-[60px] flex flex-col gap-2">
         {imageUrl ? (
@@ -139,7 +149,7 @@ export const GraphNode = memo(({
 
       <NodeStatus status={node.status} time={node.executionTime} />
 
-      {node.status === 'running' && <div className="absolute inset-0 border-2 border-amber-400 rounded-xl animate-pulse pointer-events-none" />}
+      {node.status === 'running' && <div className={`absolute inset-0 border-2 border-amber-400 animate-pulse pointer-events-none ${shapeClass}`} />}
 
       <NodeHandleList nodeId={node.id} count={leftCount} side="left" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleMouseUp={(e, nid, idx, s) => onHandleMouseUp(e, nid, idx, s)} onHandleMouseDown={(e, nid, idx, s) => onHandleMouseDown(e, nid, idx, s)} />
       <NodeHandleList nodeId={node.id} count={rightCount} side="right" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleMouseUp={(e, nid, idx, s) => onHandleMouseUp(e, nid, idx, s)} onHandleMouseDown={(e, nid, idx, s) => onHandleMouseDown(e, nid, idx, s)} />

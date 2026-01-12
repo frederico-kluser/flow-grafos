@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, Send, Loader2, Mic, MicOff, ArrowRight, BrainCircuit } from 'lucide-react';
+import { Sparkles, Send, Loader2, Mic, MicOff, BrainCircuit, X, Lightbulb, CheckCircle2 } from 'lucide-react';
 import { AIInteractiveResponse, AIPlanOption } from '../../features/ai/gemini';
 
 interface AIAssistantProps {
   onGenerate: (prompt: string) => Promise<AIInteractiveResponse | null>;
   isProcessing: boolean;
-  onApplyOption: (nodes: any[], edges: any[]) => void;
+  onApplyOption: (option: AIPlanOption) => Promise<AIInteractiveResponse | null>;
 }
 
-// Helper for Web Speech API
 const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
 export const AIAssistant: React.FC<AIAssistantProps> = ({
@@ -19,8 +18,12 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   const [prompt, setPrompt] = useState('');
   const [isListening, setIsListening] = useState(false);
   
-  // Interactive State
+  // Stores the response from the previous turn
   const [aiState, setAiState] = useState<AIInteractiveResponse | null>(null);
+  
+  // Controls whether the modal is open
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
@@ -34,7 +37,6 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
         const transcript = event.results[0][0].transcript;
         setPrompt(transcript);
         setIsListening(false);
-        // Auto-submit on voice end? Optional. Let's let user confirm.
       };
 
       recognition.onerror = (event: any) => {
@@ -43,91 +45,150 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
       };
 
       recognition.onend = () => setIsListening(false);
-
       recognitionRef.current = recognition;
     }
   }, []);
 
   const toggleListening = () => {
-    if (!recognitionRef.current) {
-        alert("Voice input not supported in this browser.");
-        return;
-    }
-    if (isListening) {
-      recognitionRef.current.stop();
-    } else {
-      recognitionRef.current.start();
-      setIsListening(true);
-    }
+    if (!recognitionRef.current) { alert("Voice not supported."); return; }
+    if (isListening) recognitionRef.current.stop();
+    else { recognitionRef.current.start(); setIsListening(true); }
   };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if(e) e.preventDefault();
     if (!prompt.trim() || isProcessing) return;
     
-    // Clear previous options when new prompt is sent
+    // Clear previous state and open modal to show loader
     setAiState(null);
+    setIsModalOpen(true);
     
     const response = await onGenerate(prompt);
+    
     if (response) {
         setAiState(response);
-        setPrompt(''); // Clear prompt on success
+        setPrompt(''); 
+    } else {
+        setIsModalOpen(false); // Close if failed
     }
   };
 
-  const handleOptionClick = (option: AIPlanOption) => {
-      // 1. Apply the pre-generated code (nodes/edges)
-      onApplyOption(option.nodes, option.edges);
+  const handleApply = async () => {
+      if (!aiState || aiState.options.length === 0) return;
       
-      // 2. Clear state and prepare for next loop
-      setAiState(null);
+      const option = aiState.options[0]; // Always take the first/only option
+      setAiState(null); // Show loading
       
-      // Optional: Could automatically trigger AI with "Next step" prompt, 
-      // but simpler to let user prompt or have a "Continue" button later.
+      const nextResponse = await onApplyOption(option);
+      
+      if (nextResponse) {
+          setAiState(nextResponse);
+      } else {
+          setIsModalOpen(false);
+      }
+  };
+
+  const handleClose = () => {
+    setIsModalOpen(false);
+    setAiState(null);
   };
 
   return (
     <>
-      {/* --- AI INTERACTIVE OPTIONS OVERLAY --- */}
-      {aiState && (
-        <div className="absolute bottom-28 left-1/2 -translate-x-1/2 z-[60] w-full max-w-2xl px-4 animate-in slide-in-from-bottom-5 fade-in duration-300">
-           <div className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-indigo-500/30 p-6 flex flex-col gap-4">
-              <div className="flex items-start gap-3">
-                 <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg text-indigo-600 dark:text-indigo-400">
-                    <BrainCircuit size={24} />
+      {/* --- AI COLLABORATIVE INTERVIEW MODAL --- */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+           {/* Backdrop Blur */}
+           <div 
+             className="absolute inset-0 bg-black/60 backdrop-blur-md animate-in fade-in duration-300"
+             onClick={handleClose}
+           />
+
+           <div className="relative w-full max-w-2xl bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-indigo-500/30 p-8 flex flex-col gap-6 animate-in zoom-in-95 fade-in duration-300 slide-in-from-bottom-4">
+              
+              {/* HEADER */}
+              <div className="flex items-start justify-between">
+                 <div className="flex items-center gap-4">
+                    <div className="p-3 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl text-white shadow-lg">
+                       <BrainCircuit size={32} />
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-bold text-gray-900 dark:text-white">AI Architect</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">Scientific Knowledge Builder</p>
+                    </div>
                  </div>
-                 <div className="flex-1">
-                    <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100 mb-1">AI Strategy</h3>
-                    <p className="text-gray-600 dark:text-gray-300 leading-relaxed">{aiState.question}</p>
-                 </div>
-                 <button 
-                   onClick={() => setAiState(null)} 
-                   className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-                 >
-                    <X size={20} />
+                 <button onClick={handleClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 transition-colors">
+                    <X size={24} />
                  </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
-                 {aiState.options.map((opt, idx) => (
-                    <button
-                       key={idx}
-                       onClick={() => handleOptionClick(opt)}
-                       className="group relative flex flex-col items-start text-left p-4 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-indigo-500 dark:hover:border-indigo-500 bg-white dark:bg-gray-800 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all duration-200"
-                    >
-                       <div className="flex items-center justify-between w-full mb-1">
-                          <span className="font-bold text-gray-800 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">{opt.label}</span>
-                          <ArrowRight size={16} className="opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 transition-all text-indigo-500" />
-                       </div>
-                       {opt.reasoning && (
-                          <span className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">{opt.reasoning}</span>
-                       )}
-                       {/* Indicator of impact */}
-                       <div className="mt-3 flex gap-2 text-[10px] uppercase font-bold text-gray-400">
-                          <span>+{opt.nodes.length} Nodes</span>
-                       </div>
-                    </button>
-                 ))}
+              {/* CONTENT AREA */}
+              <div className="min-h-[200px] flex flex-col justify-center">
+                 {isProcessing ? (
+                     // --- LOADER STATE ---
+                     <div className="flex flex-col items-center justify-center py-8 gap-4 animate-in fade-in duration-500">
+                         <div className="relative">
+                            <div className="w-16 h-16 border-4 border-indigo-200 dark:border-indigo-900 rounded-full"></div>
+                            <div className="absolute top-0 left-0 w-16 h-16 border-4 border-indigo-500 rounded-full border-t-transparent animate-spin"></div>
+                            <Sparkles size={20} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-indigo-500 animate-pulse" />
+                         </div>
+                         <p className="text-lg font-medium text-gray-600 dark:text-gray-300 animate-pulse">
+                            Consulting Knowledge Base...
+                         </p>
+                         <p className="text-sm text-gray-400">Applying Dual Coding & Cognitive Load principles</p>
+                     </div>
+                 ) : aiState && aiState.options.length > 0 ? (
+                     // --- SINGLE OPTION PROPOSAL STATE ---
+                     <div className="flex flex-col gap-6 animate-in slide-in-from-right-4 fade-in duration-300">
+                        
+                        {/* 1. The Reasoning / Science Bit */}
+                        <div className="bg-indigo-50 dark:bg-indigo-900/20 p-5 rounded-2xl border border-indigo-100 dark:border-indigo-900/50 flex gap-4">
+                            <div className="mt-1 text-indigo-600 dark:text-indigo-400">
+                                <Lightbulb size={24} />
+                            </div>
+                            <div>
+                                <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-200 uppercase tracking-wide mb-1">
+                                    Architectural Blueprint
+                                </h4>
+                                <p className="text-gray-800 dark:text-gray-200 leading-relaxed text-lg">
+                                    {aiState.options[0].reasoning}
+                                </p>
+                            </div>
+                        </div>
+                        
+                        {/* 2. Stats Preview */}
+                         <div className="flex items-center gap-6 px-2">
+                             <div className="flex flex-col">
+                                 <span className="text-xs text-gray-400 uppercase font-bold">New Nodes</span>
+                                 <span className="text-2xl font-bold text-gray-900 dark:text-white">{aiState.options[0].nodes.length}</span>
+                             </div>
+                             <div className="h-8 w-px bg-gray-200 dark:bg-gray-700"></div>
+                             <div className="flex flex-col">
+                                 <span className="text-xs text-gray-400 uppercase font-bold">Structure</span>
+                                 <span className="text-2xl font-bold text-gray-900 dark:text-white">{aiState.options[0].nodes.length > 5 ? 'Branching' : 'Linear'}</span>
+                             </div>
+                         </div>
+
+                        {/* 3. The Question / Call to Action */}
+                         <div className="text-gray-600 dark:text-gray-400 italic px-2">
+                             "{aiState.question}"
+                         </div>
+
+                        {/* 4. Action Button */}
+                        <button
+                          onClick={handleApply}
+                          className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-lg shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-3 transition-all transform hover:scale-[1.02]"
+                        >
+                           <CheckCircle2 size={24} />
+                           Apply Scientific Structure
+                        </button>
+                     </div>
+                 ) : (
+                     // Fallback
+                     <div className="text-center text-gray-500">
+                        Unable to generate a plan. Please try a different topic.
+                     </div>
+                 )}
               </div>
            </div>
         </div>
@@ -135,48 +196,21 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
 
       {/* --- INPUT BAR --- */}
       <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] w-full max-w-xl px-4 pointer-events-none">
-        <form 
-          onSubmit={handleSubmit}
-          className="pointer-events-auto relative group"
-        >
+        <form onSubmit={handleSubmit} className="pointer-events-auto relative group">
           <div className="absolute -inset-0.5 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-2xl opacity-75 group-hover:opacity-100 blur transition duration-500"></div>
           <div className="relative flex items-center bg-white dark:bg-gray-900 rounded-2xl p-1 shadow-xl">
             <div className="pl-4 pr-2 text-indigo-500">
-              {isProcessing ? (
-                <Loader2 size={24} className="animate-spin" />
-              ) : (
-                <Sparkles size={24} />
-              )}
+              {isProcessing && !isModalOpen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
             </div>
-            
             <input
-              type="text"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              disabled={isProcessing}
-              placeholder={isListening ? "Listening..." : "Ask AI to plan your map... (Voice enabled)"}
+              type="text" value={prompt} onChange={(e) => setPrompt(e.target.value)}
+              disabled={isProcessing} placeholder={isListening ? "Listening..." : "Create new mind map..."}
               className="flex-1 bg-transparent border-none outline-none px-2 py-3.5 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 font-medium"
             />
-
-            {/* Mic Button */}
-            <button
-               type="button"
-               onClick={toggleListening}
-               className={`p-2 mx-1 rounded-xl transition-all ${
-                 isListening 
-                   ? 'bg-red-500 text-white animate-pulse' 
-                   : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
-               }`}
-               title="Voice Input"
-            >
+            <button type="button" onClick={toggleListening} className={`p-2 mx-1 rounded-xl transition-all ${isListening ? 'bg-red-500 text-white animate-pulse' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}>
                {isListening ? <MicOff size={20} /> : <Mic size={20} />}
             </button>
-
-            <button
-              type="submit"
-              disabled={!prompt.trim() || isProcessing}
-              className="p-3 bg-gray-100 dark:bg-gray-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <button type="submit" disabled={!prompt.trim() || isProcessing} className="p-3 bg-gray-100 dark:bg-gray-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-xl transition-all disabled:opacity-50">
               <Send size={20} className={prompt.trim() ? "translate-x-0.5" : ""} />
             </button>
           </div>
@@ -185,8 +219,3 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
     </>
   );
 };
-
-// Simple X icon for close button (local definition to avoid import issues if not exported)
-const X = ({size}:{size:number}) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 18 18"/></svg>
-);

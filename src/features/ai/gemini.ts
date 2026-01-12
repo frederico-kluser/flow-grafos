@@ -16,41 +16,71 @@ export interface AIPlanOption {
 
 export interface AIInteractiveResponse {
   question: string;
-  options: AIPlanOption[];
+  options: AIPlanOption[]; // Will now strictly contain 1 item
+  isFinal?: boolean;
 }
 
+export interface ChatMessage {
+  role: 'user' | 'model';
+  text: string;
+}
+
+// --- SCIENTIFIC KNOWLEDGE BASE (Condensed from provided text) ---
+const MIND_MAP_SCIENCE_CONTEXT = `
+**EXPERT KNOWLEDGE BASE: COGNITIVE ARCHITECTURE FOR LEARNING**
+
+1. **Cognitive Foundations**:
+   - **Dual Coding Theory (Paivio)**: Combine verbal and visual/spatial processing for retention.
+   - **Cognitive Load Theory (Sweller)**: intrinsic (complexity), extrinsic (bad design), germane (schema construction).
+   - **Gestalt Principles**: Proximity and Similarity facilitate grouping.
+   - **Working Memory Limits (Cowan)**: Focus on 4±1 chunks. Don't overload a single branch.
+
+2. **Structural Taxonomy**:
+   - **Radial (Buzan)**: Best for brainstorming/starting. Central image, organic branches, 5-7 max per level.
+   - **Concept Maps (Novak)**: Best for complex logic. Hierarchical, labeled connections (verbs).
+   - **Zettelkasten**: Atomic notes, network graph, emerging clusters.
+
+3. **Design Principles**:
+   - **Bertin’s Visual Variables**: Position is #1 for hierarchy. Color (Hue) for categorization.
+   - **Branching Factor**: Optimum 5-7 branches. Deep > Wide for insight.
+   - **Labels**: Concrete nouns/verbs. Short. Use descriptions for details.
+
+4. **Strategy**:
+   - **Active Creation**: Generates effect size g=0.72 vs studying (g=0.43).
+   - **Evolution**: Start simple (Radial), evolve to Network/System.
+   - **Gaps**: Look for "blind spots" between clusters.
+`;
+
 /**
- * Generates an interactive plan with multiple options for the user to choose from.
- * Each option contains the pre-calculated node/edge updates.
+ * Generates the SINGLE BEST interactive plan based on cognitive science.
  */
 export const generateMindMapStructure = async (
   prompt: string,
   currentNodes: NodeData[] = [],
-  currentEdges: EdgeData[] = []
+  currentEdges: EdgeData[] = [],
+  history: ChatMessage[] = []
 ): Promise<AIInteractiveResponse> => {
   
   // 1. Prepare Context
   const simpleNodes = currentNodes.map(n => ({ id: n.id, label: n.label }));
-  const simpleEdges = currentEdges.map(e => ({ source: e.source, target: e.target }));
-  
   const contextString = simpleNodes.length > 0 
-    ? `EXISTING CONTEXT: ${JSON.stringify({ nodes: simpleNodes, edges: simpleEdges })}.` 
-    : "CONTEXT: New Empty Map.";
+    ? `EXISTING STRUCTURE: ${JSON.stringify(simpleNodes)}.` 
+    : "CONTEXT: Blank Canvas.";
 
-  // 2. Define Schema for Collaborative Interaction
-  // The AI must return a Question and a list of Options.
-  // Each Option has a label and the ACTUAL graph changes (nodes/edges) to apply if selected.
+  // 2. Define Schema - We force a list of exactly 1 option to guide the user firmly
   const responseSchema = {
     type: Type.OBJECT,
     properties: {
-      question: { type: Type.STRING, description: "The next strategic question to ask the user to guide the map creation." },
+      question: { type: Type.STRING, description: "A strategic follow-up question to guide the user's next thought process (e.g. 'Now that we mapped X, should we explore Y?')." },
+      isFinal: { type: Type.BOOLEAN, description: "True only if the map is comprehensive and deep." },
       options: {
         type: Type.ARRAY,
+        description: "Return exactly ONE optimal plan.",
         items: {
           type: Type.OBJECT,
           properties: {
-            label: { type: Type.STRING, description: "Short text for the button (e.g. 'Add Marketing Branch')." },
-            reasoning: { type: Type.STRING, description: "Why this option is good." },
+            label: { type: Type.STRING, description: "Title of this structural expansion (e.g. 'Core Foundation')." },
+            reasoning: { type: Type.STRING, description: "Explain WHY this structure works using the provided scientific principles (e.g. 'Grouped into 4 chunks to respect Working Memory...')." },
             nodes: {
               type: Type.ARRAY,
               items: {
@@ -59,7 +89,8 @@ export const generateMindMapStructure = async (
                   id: { type: Type.STRING },
                   label: { type: Type.STRING },
                   description: { type: Type.STRING },
-                  color: { type: Type.STRING }
+                  color: { type: Type.STRING },
+                  shape: { type: Type.STRING, enum: ['standard', 'pill', 'square', 'soft', 'message', 'window', 'leaf_r', 'leaf_l', 'tech', 'bracket'] }
                 },
                 required: ["id", "label"]
               }
@@ -77,32 +108,45 @@ export const generateMindMapStructure = async (
               }
             }
           },
-          required: ["label", "nodes", "edges"]
+          required: ["label", "reasoning", "nodes", "edges"]
         }
       }
     },
     required: ["question", "options"]
   };
 
-  // 3. Prompt Engineering
+  const historyText = history.map(h => `${h.role === 'user' ? 'USER' : 'ARCHITECT'}: ${h.text}`).join('\n');
+
   const fullPrompt = `
-    You are an Interactive Mind Map Architect.
+    You are an **Expert Cognitive Architect** specializing in Knowledge Visualization.
     
-    User Request: "${prompt}"
+    ${MIND_MAP_SCIENCE_CONTEXT}
+
+    **OBJECTIVE**: 
+    Create the **single best structural update** for the user's mind map based on their input.
+    Do not overwhelm with choices. Provide the optimal scientific path.
+    
+    **CURRENT STATE**:
     ${contextString}
 
-    **GOAL**: Do not just build the whole map at once. Build it collaboratively.
-    1. Analyze the user request.
-    2. Propose 2 to 4 distinct "Next Steps" or "Branches" to add.
-    3. For EACH option, **pre-calculate the Nodes and Edges** that would be added if the user clicks that button.
-    4. Ask a question to guide the user to the next step.
+    **INTERVIEW HISTORY**:
+    ${historyText}
 
-    **Rules for Nodes/Edges**:
-    - Use Markdown in 'description' for rich text (bold, lists).
-    - Use 'direction' in edges to ensure visual balance (left/right/top/bottom).
-    - Reuse existing node IDs from context if attaching to them.
-    - Generate NEW unique IDs for new nodes.
-    - If the map is empty, Option 1 should be "Start with Central Topic".
+    **USER INPUT**: "${prompt}"
+
+    **INSTRUCTIONS**:
+    1. **Analyze** the user's intent through the lens of Cognitive Load Theory.
+    2. **Design** a structure that uses Chunking (4±1 items) and distinct categories.
+    3. **Generate** a plan with specific Nodes and Edges.
+       - If starting: Create a strong Central Topic + 3-5 distinct Primary Branches (Radial Layout).
+       - If expanding: Add depth to a specific branch (Hierarchical).
+       - Use **Markdown** in descriptions for details.
+       - Assign **Colors** strategically (Categorical or Sequential).
+       - Assign **Shapes** to differentiate types of information (e.g., 'pill' for core concepts, 'standard' for details).
+    4. **Explain** your design choice in the 'reasoning' field, citing principles (e.g., "Used radial layout for brainstorming efficiency").
+    5. **Ask** a collaborative follow-up question to keep the flow going (e.g., "I've laid out the main pillars. Shall we drill down into X?").
+    
+    Return EXACTLY ONE option in the 'options' array.
   `;
 
   try {
@@ -112,7 +156,7 @@ export const generateMindMapStructure = async (
       config: {
         responseMimeType: "application/json",
         responseSchema: responseSchema,
-        systemInstruction: "You are a helpful, collaborative AI that builds complex structures step-by-step.",
+        systemInstruction: "You are a precise, scientifically-grounded Mind Map Architect. You prioritize structural clarity and cognitive ergonomics.",
       },
     });
 
@@ -122,22 +166,25 @@ export const generateMindMapStructure = async (
       throw new Error("Invalid AI response structure");
     }
 
-    // 4. Transform raw AI data into App types
+    // Transform to App Types
     const processedOptions: AIPlanOption[] = rawData.options.map((opt: any) => ({
       label: opt.label,
-      reasoning: opt.reasoning || "",
+      reasoning: opt.reasoning || "Optimized for cognitive clarity.",
       nodes: opt.nodes.map((n: any) => ({
         id: n.id,
         type: 'mindmap_node',
         label: n.label,
-        position: { x: 0, y: 0 }, // Layout will fix
+        position: { x: 0, y: 0 }, // Layout engine handles this
         width: 256,
         height: 100,
         handles: { top: 1, bottom: 1, left: 1, right: 1 },
         inputs: 0,
         outputs: 0,
         color: n.color || '#6366f1',
-        data: { description: n.description || '' }
+        data: { 
+            description: n.description || '',
+            shape: n.shape || 'standard'
+        }
       })),
       edges: opt.edges.map((e: any) => {
          const dir = e.direction || 'right';
@@ -159,12 +206,13 @@ export const generateMindMapStructure = async (
     }));
 
     return {
-      question: rawData.question || "What would you like to do next?",
-      options: processedOptions
+      question: rawData.question || "Ready for the next step?",
+      options: processedOptions,
+      isFinal: rawData.isFinal || false
     };
 
   } catch (error) {
     console.error("Gemini AI Error:", error);
-    throw new Error("Failed to generate mind map. Please try again.");
+    throw new Error("AI Processing failed.");
   }
 };
