@@ -77,15 +77,14 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
       if (!aiState || aiState.options.length === 0) return;
       
       const option = aiState.options[0]; // Always take the first/only option
-      setAiState(null); // Show loading
       
-      const nextResponse = await onApplyOption(option);
+      // Execute One-Shot apply.
+      // We don't wait for a response because in One-Shot mode, the editor returns null immediately.
+      await onApplyOption(option);
       
-      if (nextResponse) {
-          setAiState(nextResponse);
-      } else {
-          setIsModalOpen(false);
-      }
+      // Close immediately after applying
+      setIsModalOpen(false);
+      setAiState(null);
   };
 
   const handleClose = () => {
@@ -95,7 +94,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
 
   return (
     <>
-      {/* --- AI COLLABORATIVE INTERVIEW MODAL --- */}
+      {/* --- AI ARCHITECT MODAL --- */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
            {/* Backdrop Blur */}
@@ -113,8 +112,8 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
                        <BrainCircuit size={32} />
                     </div>
                     <div>
-                        <h3 className="text-xl font-bold text-gray-900 dark:text-white">AI Architect</h3>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">Scientific Knowledge Builder</p>
+                        <h3 className="text-xl font-bold text-gray-900 dark:text-white">Scientific Architect</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">One-Shot Map Generator</p>
                     </div>
                  </div>
                  <button onClick={handleClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 transition-colors">
@@ -133,54 +132,52 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
                             <Sparkles size={20} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-indigo-500 animate-pulse" />
                          </div>
                          <p className="text-lg font-medium text-gray-600 dark:text-gray-300 animate-pulse">
-                            Consulting Knowledge Base...
+                            Applying Cognitive Protocols...
                          </p>
-                         <p className="text-sm text-gray-400">Applying Dual Coding & Cognitive Load principles</p>
+                         <p className="text-sm text-gray-400">Structuring via Dual Coding & Gestalt Principles</p>
                      </div>
                  ) : aiState && aiState.options.length > 0 ? (
                      // --- SINGLE OPTION PROPOSAL STATE ---
                      <div className="flex flex-col gap-6 animate-in slide-in-from-right-4 fade-in duration-300">
                         
-                        {/* 1. The Reasoning / Science Bit */}
+                        {/* 1. Scientific Rationale */}
                         <div className="bg-indigo-50 dark:bg-indigo-900/20 p-5 rounded-2xl border border-indigo-100 dark:border-indigo-900/50 flex gap-4">
                             <div className="mt-1 text-indigo-600 dark:text-indigo-400">
                                 <Lightbulb size={24} />
                             </div>
                             <div>
                                 <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-200 uppercase tracking-wide mb-1">
-                                    Architectural Blueprint
+                                    Scientific Blueprint
                                 </h4>
-                                <p className="text-gray-800 dark:text-gray-200 leading-relaxed text-lg">
+                                <p className="text-gray-800 dark:text-gray-200 leading-relaxed text-base">
                                     {aiState.options[0].reasoning}
+                                </p>
+                                <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-2 font-medium">
+                                    {aiState.question}
                                 </p>
                             </div>
                         </div>
                         
                         {/* 2. Stats Preview */}
-                         <div className="flex items-center gap-6 px-2">
+                         <div className="flex items-center gap-6 px-4 py-2 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
                              <div className="flex flex-col">
-                                 <span className="text-xs text-gray-400 uppercase font-bold">New Nodes</span>
-                                 <span className="text-2xl font-bold text-gray-900 dark:text-white">{aiState.options[0].nodes.length}</span>
+                                 <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">New Nodes</span>
+                                 <span className="text-xl font-bold text-gray-900 dark:text-white">{aiState.options[0].nodes.length}</span>
                              </div>
                              <div className="h-8 w-px bg-gray-200 dark:bg-gray-700"></div>
                              <div className="flex flex-col">
-                                 <span className="text-xs text-gray-400 uppercase font-bold">Structure</span>
-                                 <span className="text-2xl font-bold text-gray-900 dark:text-white">{aiState.options[0].nodes.length > 5 ? 'Branching' : 'Linear'}</span>
+                                 <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">Structure</span>
+                                 <span className="text-xl font-bold text-gray-900 dark:text-white capitalize">{aiState.options[0].nodes.length > 5 ? 'Complex' : 'Focused'}</span>
                              </div>
                          </div>
 
-                        {/* 3. The Question / Call to Action */}
-                         <div className="text-gray-600 dark:text-gray-400 italic px-2">
-                             "{aiState.question}"
-                         </div>
-
-                        {/* 4. Action Button */}
+                        {/* 3. Action Button */}
                         <button
                           onClick={handleApply}
-                          className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-lg shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-3 transition-all transform hover:scale-[1.02]"
+                          className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-lg shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-3 transition-all transform hover:scale-[1.02] active:scale-95"
                         >
                            <CheckCircle2 size={24} />
-                           Apply Scientific Structure
+                           Apply Blueprint
                         </button>
                      </div>
                  ) : (
@@ -204,7 +201,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
             </div>
             <input
               type="text" value={prompt} onChange={(e) => setPrompt(e.target.value)}
-              disabled={isProcessing} placeholder={isListening ? "Listening..." : "Create new mind map..."}
+              disabled={isProcessing} placeholder={isListening ? "Listening..." : "Generate Mind Map..."}
               className="flex-1 bg-transparent border-none outline-none px-2 py-3.5 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 font-medium"
             />
             <button type="button" onClick={toggleListening} className={`p-2 mx-1 rounded-xl transition-all ${isListening ? 'bg-red-500 text-white animate-pulse' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}>

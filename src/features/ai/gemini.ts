@@ -16,7 +16,7 @@ export interface AIPlanOption {
 
 export interface AIInteractiveResponse {
   question: string;
-  options: AIPlanOption[]; // Will now strictly contain 1 item
+  options: AIPlanOption[]; 
   isFinal?: boolean;
 }
 
@@ -25,62 +25,68 @@ export interface ChatMessage {
   text: string;
 }
 
-// --- SCIENTIFIC KNOWLEDGE BASE (Condensed from provided text) ---
-const MIND_MAP_SCIENCE_CONTEXT = `
-**EXPERT KNOWLEDGE BASE: COGNITIVE ARCHITECTURE FOR LEARNING**
+// --- SCIENTIFIC KNOWLEDGE BASE ---
+const EXPERT_KNOWLEDGE = `
+**COGNITIVE SCIENCE & VISUALIZATION PROTOCOLS**:
 
-1. **Cognitive Foundations**:
-   - **Dual Coding Theory (Paivio)**: Combine verbal and visual/spatial processing for retention.
-   - **Cognitive Load Theory (Sweller)**: intrinsic (complexity), extrinsic (bad design), germane (schema construction).
-   - **Gestalt Principles**: Proximity and Similarity facilitate grouping.
-   - **Working Memory Limits (Cowan)**: Focus on 4±1 chunks. Don't overload a single branch.
+1. **Dual Coding Theory (Paivio)**: 
+   - Combine verbal labels with distinct visual shapes to double retention pathways.
+   - USE 'shape' properties strategically: 
+     - 'pill' for Core Concepts (Stand out).
+     - 'standard' for Data/Facts.
+     - 'message' for Comments/Insights.
+     - 'square' for Rigid Definitions.
 
-2. **Structural Taxonomy**:
-   - **Radial (Buzan)**: Best for brainstorming/starting. Central image, organic branches, 5-7 max per level.
-   - **Concept Maps (Novak)**: Best for complex logic. Hierarchical, labeled connections (verbs).
-   - **Zettelkasten**: Atomic notes, network graph, emerging clusters.
+2. **Cognitive Load Theory (Sweller)**:
+   - **Chunking**: Never exceed 5-7 items per parent node. If more, create a sub-category node.
+   - **Hierarchy**: General concepts at top/center, specific details at periphery.
 
-3. **Design Principles**:
-   - **Bertin’s Visual Variables**: Position is #1 for hierarchy. Color (Hue) for categorization.
-   - **Branching Factor**: Optimum 5-7 branches. Deep > Wide for insight.
-   - **Labels**: Concrete nouns/verbs. Short. Use descriptions for details.
+3. **Gestalt Principles**:
+   - **Similarity**: Use the same 'color' for nodes in the same semantic branch to imply relationship.
+   - **Proximity**: Group related ideas physically close (layout engine handles this, but structure matters).
 
-4. **Strategy**:
-   - **Active Creation**: Generates effect size g=0.72 vs studying (g=0.43).
-   - **Evolution**: Start simple (Radial), evolve to Network/System.
-   - **Gaps**: Look for "blind spots" between clusters.
+4. **Structural Architectures**:
+   - **Radial (Buzan)**: Best for NEW maps. Central Root + 3-5 distinct Primary Branches.
+   - **Hierarchical (Novak)**: Best for DEEPENING a specific topic. Concept -> Connector -> Sub-concept.
+   - **Network**: Cross-linking existing nodes (if context implies connections).
+
+5. **Color Strategy**:
+   - Use distinct colors (#EF4444, #3B82F6, #10B981, #F59E0B) for different primary branches.
+   - Inherit parent color for children to maintain 'germane load' (schema formation).
 `;
 
 /**
- * Generates the SINGLE BEST interactive plan based on cognitive science.
+ * Generates the SINGLE BEST structural update based on scientific principles.
+ * No interview loop. Immediate execution.
  */
 export const generateMindMapStructure = async (
   prompt: string,
   currentNodes: NodeData[] = [],
   currentEdges: EdgeData[] = [],
-  history: ChatMessage[] = []
+  history: ChatMessage[] = [] // Kept for interface compatibility, but less used in one-shot
 ): Promise<AIInteractiveResponse> => {
   
-  // 1. Prepare Context
-  const simpleNodes = currentNodes.map(n => ({ id: n.id, label: n.label }));
-  const contextString = simpleNodes.length > 0 
-    ? `EXISTING STRUCTURE: ${JSON.stringify(simpleNodes)}.` 
-    : "CONTEXT: Blank Canvas.";
+  // 1. Analyze Context
+  const isNewMap = currentNodes.length <= 1; // 0 or just Root
+  
+  const simpleNodes = currentNodes.map(n => ({ id: n.id, label: n.label, type: n.type }));
+  const contextString = isNewMap 
+    ? "CONTEXT: STARTING A NEW PROJECT. Canvas is effectively empty." 
+    : `CONTEXT: EXPANDING EXISTING MAP. Current Nodes: ${JSON.stringify(simpleNodes)}.`;
 
-  // 2. Define Schema - We force a list of exactly 1 option to guide the user firmly
+  // 2. Define Schema
   const responseSchema = {
     type: Type.OBJECT,
     properties: {
-      question: { type: Type.STRING, description: "A strategic follow-up question to guide the user's next thought process (e.g. 'Now that we mapped X, should we explore Y?')." },
-      isFinal: { type: Type.BOOLEAN, description: "True only if the map is comprehensive and deep." },
+      question: { type: Type.STRING, description: "A brief, 1-sentence scientific explanation of the generated structure (e.g. 'Applied Radial Hierarchy with 4 distinct chunks')." },
       options: {
         type: Type.ARRAY,
         description: "Return exactly ONE optimal plan.",
         items: {
           type: Type.OBJECT,
           properties: {
-            label: { type: Type.STRING, description: "Title of this structural expansion (e.g. 'Core Foundation')." },
-            reasoning: { type: Type.STRING, description: "Explain WHY this structure works using the provided scientific principles (e.g. 'Grouped into 4 chunks to respect Working Memory...')." },
+            label: { type: Type.STRING, description: "Action Name (e.g. 'Generate Core Structure')." },
+            reasoning: { type: Type.STRING, description: "Explain the cognitive science behind this layout (reference Sweller, Paivio, or Gestalt)." },
             nodes: {
               type: Type.ARRAY,
               items: {
@@ -88,7 +94,7 @@ export const generateMindMapStructure = async (
                 properties: {
                   id: { type: Type.STRING },
                   label: { type: Type.STRING },
-                  description: { type: Type.STRING },
+                  description: { type: Type.STRING, description: "Markdown content. Keep it concise." },
                   color: { type: Type.STRING },
                   shape: { type: Type.STRING, enum: ['standard', 'pill', 'square', 'soft', 'message', 'window', 'leaf_r', 'leaf_l', 'tech', 'bracket'] }
                 },
@@ -115,38 +121,28 @@ export const generateMindMapStructure = async (
     required: ["question", "options"]
   };
 
-  const historyText = history.map(h => `${h.role === 'user' ? 'USER' : 'ARCHITECT'}: ${h.text}`).join('\n');
-
   const fullPrompt = `
-    You are an **Expert Cognitive Architect** specializing in Knowledge Visualization.
+    You are an **Expert Knowledge Architect** implementing the Science of Learning.
     
-    ${MIND_MAP_SCIENCE_CONTEXT}
+    ${EXPERT_KNOWLEDGE}
 
-    **OBJECTIVE**: 
-    Create the **single best structural update** for the user's mind map based on their input.
-    Do not overwhelm with choices. Provide the optimal scientific path.
-    
     **CURRENT STATE**:
     ${contextString}
 
-    **INTERVIEW HISTORY**:
-    ${historyText}
+    **USER GOAL**: "${prompt}"
 
-    **USER INPUT**: "${prompt}"
+    **EXECUTION INSTRUCTIONS**:
+    1. **Analyze** the User Goal.
+    2. **Apply** the principles above to design the OPTIMAL structure.
+       - If New Map: Create a 'pill' shape Central Topic (if missing) and 4-6 primary branches using 'standard' or 'soft' shapes. Use distinct colors for each branch.
+       - If Expanding: Identify the most relevant existing node to attach to. If ambiguous, attach to the Root. Create a sub-hierarchy.
+    3. **Content**: Use Markdown in descriptions to add value (lists, bold text).
+    4. **Output**: Generate a single, comprehensive plan in the JSON format. Do not ask questions. Build the map.
 
-    **INSTRUCTIONS**:
-    1. **Analyze** the user's intent through the lens of Cognitive Load Theory.
-    2. **Design** a structure that uses Chunking (4±1 items) and distinct categories.
-    3. **Generate** a plan with specific Nodes and Edges.
-       - If starting: Create a strong Central Topic + 3-5 distinct Primary Branches (Radial Layout).
-       - If expanding: Add depth to a specific branch (Hierarchical).
-       - Use **Markdown** in descriptions for details.
-       - Assign **Colors** strategically (Categorical or Sequential).
-       - Assign **Shapes** to differentiate types of information (e.g., 'pill' for core concepts, 'standard' for details).
-    4. **Explain** your design choice in the 'reasoning' field, citing principles (e.g., "Used radial layout for brainstorming efficiency").
-    5. **Ask** a collaborative follow-up question to keep the flow going (e.g., "I've laid out the main pillars. Shall we drill down into X?").
-    
-    Return EXACTLY ONE option in the 'options' array.
+    **CRITICAL**: 
+    - Reuse existing node IDs if attaching to them.
+    - Generate NEW unique IDs (e.g. 'n_${Date.now()}_1') for new nodes.
+    - Ensure every new node is connected via an edge.
   `;
 
   try {
@@ -156,7 +152,6 @@ export const generateMindMapStructure = async (
       config: {
         responseMimeType: "application/json",
         responseSchema: responseSchema,
-        systemInstruction: "You are a precise, scientifically-grounded Mind Map Architect. You prioritize structural clarity and cognitive ergonomics.",
       },
     });
 
@@ -206,9 +201,9 @@ export const generateMindMapStructure = async (
     }));
 
     return {
-      question: rawData.question || "Ready for the next step?",
+      question: rawData.question,
       options: processedOptions,
-      isFinal: rawData.isFinal || false
+      isFinal: true // Always final in one-shot mode
     };
 
   } catch (error) {

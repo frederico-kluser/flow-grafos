@@ -118,13 +118,8 @@ export const GraphEditor: React.FC = () => {
     setAiHistory([]); 
     
     try {
+        // Just send current context and prompt. No interview history needed for single shot.
         const result = await generateMindMapStructure(prompt, nodesRef.current, edgesRef.current, []);
-        
-        // Save initial turn to history
-        setAiHistory([
-            { role: 'user', text: prompt },
-            { role: 'model', text: result.question }
-        ]);
         
         return result;
     } catch (error) {
@@ -136,7 +131,7 @@ export const GraphEditor: React.FC = () => {
     }
   };
 
-  // --- AI HANDLER (APPLY OPTION & LOOP) ---
+  // --- AI HANDLER (APPLY OPTION - ONE SHOT) ---
   const handleApplyAIOption = async (option: AIPlanOption): Promise<AIInteractiveResponse | null> => {
       setIsAIProcessing(true);
 
@@ -147,7 +142,12 @@ export const GraphEditor: React.FC = () => {
       const mergedNodes = [...nodesRef.current];
       newNodes.forEach(nn => {
           const exists = mergedNodes.findIndex(n => n.id === nn.id);
-          if (exists === -1) mergedNodes.push(nn);
+          if (exists === -1) {
+              mergedNodes.push(nn);
+          } else {
+              // Update existing if needed (rare in this logic, but good for safety)
+              mergedNodes[exists] = { ...mergedNodes[exists], ...nn };
+          }
       });
 
       const mergedEdges = [...edgesRef.current];
@@ -171,39 +171,9 @@ export const GraphEditor: React.FC = () => {
           config: { backgroundColor: customBgColor }
       });
 
-      // 2. Update History with User Choice
-      const updatedHistory: ChatMessage[] = [
-          ...aiHistory,
-          { role: 'user', text: `I choose: ${option.label}. ${option.reasoning}` }
-      ];
-      setAiHistory(updatedHistory);
-
-      // 3. Trigger Next AI Turn (The Loop)
-      try {
-          const nextStepResponse = await generateMindMapStructure(
-              `User selected option: "${option.label}". Continue the interview.`, 
-              laidOutNodes, 
-              mergedEdges, 
-              updatedHistory
-          );
-          
-          if (nextStepResponse.isFinal) {
-             // If AI says we are done, we return null to close the loop UI
-             setIsAIProcessing(false);
-             return null;
-          }
-
-          // Save AI Question to history
-          setAiHistory(prev => [...prev, { role: 'model', text: nextStepResponse.question }]);
-          
-          setIsAIProcessing(false);
-          return nextStepResponse;
-
-      } catch (error) {
-          console.error("AI Loop Error:", error);
-          setIsAIProcessing(false);
-          return null;
-      }
+      // SINGLE SHOT: We do NOT trigger another AI turn. We return null to close the UI.
+      setIsAIProcessing(false);
+      return null; 
   };
 
   // --- Handlers: File I/O & Creation ---
