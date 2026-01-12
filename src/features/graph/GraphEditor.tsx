@@ -1,327 +1,227 @@
-import React, { useRef, useState, useCallback, useMemo } from 'react';
-import { Network, Workflow } from 'lucide-react';
+import React, { useRef, useState, useCallback, useMemo, useEffect } from 'react';
+import { Network, Workflow, Save } from 'lucide-react';
 
 import { useGraphState } from './hooks/use-graph-state';
 import { useGraphMode } from './hooks/use-graph-mode';
+import { useGraphInteractions } from './hooks/use-graph-interactions';
 import { useViewport } from '../../hooks/useViewport';
 import { useTheme } from '../../hooks/useTheme';
 import { useGraphValidation } from '../../hooks/useGraphValidation';
 
-import { screenToWorld } from '../../shared/utils/geometry';
-import { snapToGrid } from '../../shared/utils/geometry';
 import { generateId } from '../../shared/utils/id-generator';
-import { getHandlePosition } from './utils/layout';
 import { calculateAutoLayout } from './utils/auto-layout';
 import { BLOCK_REGISTRY } from './config/blocks';
+import { getHandlePosition } from './utils/layout';
+import { saveProjectToDB, loadProjectFromDB } from '../../shared/utils/persistence';
 
-import { Position, NodeData, ConnectionDraft, FlowProject, EdgeData, HandleSide } from './types';
-
+import { Position, HandleSide, NodeData, FlowProject } from './types';
 import { BackgroundGrid } from '../../components/BackgroundGrid';
 import { ContextMenu } from '../../components/organisms/ContextMenu';
-import { EdgeContextMenu } from '../../components/organisms/EdgeContextMenu';
 import { EditNodeModal } from '../../components/organisms/EditNodeModal';
 import { GraphControls } from '../../components/molecules/GraphControls';
 import { GraphCanvasLayer } from './components/layers/GraphCanvasLayer';
 import { GraphNodeLayer } from './components/layers/GraphNodeLayer';
+import { screenToWorld, snapToGrid } from '../../shared/utils/geometry';
 
 export const GraphEditor: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   
-  // Hooks Globais
-  const { 
-      nodes, edges, updateNodes, updateNodeData, updateEdgeData, 
-      addEdge, removeEdge, removeNodes, addNode, loadGraph, 
-      undo, redo, pushSnapshot, canUndo, canRedo 
-  } = useGraphState();
-
+  // State
+  const { nodes, edges, updateNodes, updateNodeData, addEdge, removeEdge, removeNodes, addNode, loadGraph, undo, redo, pushSnapshot, canUndo, canRedo } = useGraphState();
   const { transform, pan, zoom, reset, setTransform } = useViewport();
   const { isDark, toggleTheme } = useTheme();
-  const { mode, switchMode } = useGraphMode({ nodes, edges, viewport: transform, loadGraph, setTransform });
-  const { isValid: canRunSimulation, validationErrors } = useGraphValidation(nodes, edges);
+  const { mode, switchMode, setMode } = useGraphMode({ nodes, edges, viewport: transform, loadGraph, setTransform });
+  const { isValid, validationErrors } = useGraphValidation(nodes, edges);
 
-  // Estado Local de Interação
-  const [selectedNodeIds, setSelectedNodeIds] = useState<Set<string>>(new Set());
-  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
-  const [isPanning, setIsPanning] = useState(false);
-  const [isDraggingNodeId, setIsDraggingNodeId] = useState<string | null>(null);
-  const [connectionDraft, setConnectionDraft] = useState<ConnectionDraft | null>(null);
-  
-  // Otimização: useRef para rastrear mouse evita re-renders excessivos durante o drag
-  const lastMousePosRef = useRef<Position>({ x: 0, y: 0 });
-  
-  const [customBgColor, setCustomBgColor] = useState<string | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
-  const [editingNode, setEditingNode] = useState<NodeData | null>(null);
+  const [editingNode, setEditingNode] = useState<string | null>(null);
+  const [contextMenu, setCtxMenu] = useState<{ x: number, y: number, worldPos: Position, type: 'canvas'|'node', nodeId?: string } | null>(null);
   
-  // Context Menus
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; worldPos: Position; type: 'canvas' | 'node'; nodeId?: string; } | null>(null);
-  const [edgeMenu, setEdgeMenu] = useState<{ x: number; y: number; edgeId: string; } | null>(null);
+  // Loading State
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const dragStartSnapshotRef = useRef<{ nodes: NodeData[], edges: EdgeData[] } | null>(null);
+  const interact = useGraphInteractions({ transform, pan, updateNodes, nodes });
   
-  const incomingConnectionsMap = useMemo(() => {
-    const map = new Map<string, boolean>();
-    edges.forEach(edge => map.set(edge.target, true));
-    return map;
-  }, [edges]);
+  // --- PERSISTENCE: LOAD ON MOUNT ---
+  useEffect(() => {
+    const init = async () => {
+      const savedProject = await loadProjectFromDB();
+      if (savedProject) {
+        // Load data from DB
+        loadGraph(savedProject);
+        setTransform(savedProject.viewport);
+        if (savedProject.mode) setMode(savedProject.mode);
+      }
+      setIsLoaded(true);
+    };
+    init();
+  }, [loadGraph, setTransform, setMode]);
+
+  // --- PERSISTENCE: AUTO-SAVE ---
+  useEffect(() => {
+    if (!isLoaded) return; // Don't save empty state while loading
+
+    const saveData = async () => {
+      setIsSaving(true);
+      const project: FlowProject = {
+        version: "1.0.0",
+        metadata: { name: "AutoSave", createdAt: Date.now(), lastModified: Date.now() },
+        viewport: transform,
+        nodes,
+        edges,
+        mode
+      };
+      await saveProjectToDB(project);
+      setTimeout(() => setIsSaving(false), 500);
+    };
+
+    const debounce = setTimeout(saveData, 1000); // Autosave 1s after last change
+    return () => clearTimeout(debounce);
+
+  }, [nodes, edges, transform, mode, isLoaded]);
+
+  // --- Logic: Mind Map Creation ---
+  const createConnectedNode = useCallback((parentId: string, parentSide: HandleSide, parentIdx: number, positionOverride?: Position) => {
+    const parentNode = nodes.find(n => n.id === parentId);
+    if (!parentNode) return;
+
+    let newPos = positionOverride ? { ...positionOverride } : { ...parentNode.position };
+    let targetSide: HandleSide = 'left';
+
+    if (!positionOverride) {
+        const siblingEdges = edges.filter(e => e.source === parentId && e.sourceHandleSide === parentSide);
+        const siblingNodes = siblingEdges
+            .map(e => nodes.find(n => n.id === e.target))
+            .filter(n => n !== undefined) as NodeData[];
+
+        if (siblingNodes.length > 0) {
+            const isVerticalStack = parentSide === 'right' || parentSide === 'left';
+            if (isVerticalStack) {
+                const lastNode = siblingNodes.reduce((prev, curr) => (curr.position.y > prev.position.y ? curr : prev), siblingNodes[0]);
+                newPos.y = lastNode.position.y + lastNode.height + 50; 
+                newPos.x = lastNode.position.x;
+            } else {
+                const lastNode = siblingNodes.reduce((prev, curr) => (curr.position.x > prev.position.x ? curr : prev), siblingNodes[0]);
+                newPos.x = lastNode.position.x + lastNode.width + 50; 
+                newPos.y = lastNode.position.y;
+            }
+        } else {
+            const offset = 350;
+            switch(parentSide) {
+                case 'right': newPos.x += offset; break;
+                case 'left': newPos.x -= offset; break;
+                case 'bottom': newPos.y += 200; break;
+                case 'top': newPos.y -= 200; break;
+            }
+        }
+
+        switch(parentSide) {
+            case 'right': targetSide = 'left'; break;
+            case 'left': targetSide = 'right'; break;
+            case 'bottom': targetSide = 'top'; break;
+            case 'top': targetSide = 'bottom'; break;
+        }
+    } else {
+        const dx = positionOverride.x - parentNode.position.x;
+        const dy = positionOverride.y - parentNode.position.y;
+        targetSide = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom');
+    }
+
+    const newNodeId = generateId();
+    addNode({
+        id: newNodeId, type: 'mindmap_node', label: 'New Topic', position: newPos, width: 256, height: 100,
+        handles: { top: 1, bottom: 1, left: 1, right: 1 }, inputs: 0, outputs: 0
+    });
+    
+    addEdge({ source: parentId, sourceHandle: parentIdx, sourceHandleSide: parentSide }, newNodeId, 0, targetSide);
+  }, [nodes, edges, addNode, addEdge]);
 
   // --- Handlers ---
-
-  const handleDownload = useCallback(() => {
-    const project: FlowProject = {
-      version: "1.0.0",
-      metadata: { name: `${mode} project`, createdAt: Date.now(), lastModified: Date.now() },
-      viewport: transform, nodes, edges, mode
-    };
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(project, null, 2));
-    const a = document.createElement('a'); a.href = dataStr; a.download = `${mode}-${generateId()}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-  }, [nodes, edges, transform, mode]);
-
-  const handleAutoLayout = useCallback(() => {
-    if (nodes.length === 0) return;
-    pushSnapshot({ nodes, edges });
-    // CHANGE: Passing 'mode' to layout calculator
-    const laidOutNodes = calculateAutoLayout(nodes, edges, mode);
-    updateNodes(() => laidOutNodes);
-    reset(); 
-  }, [nodes, edges, mode, pushSnapshot, updateNodes, reset]);
-
-  // MouseDown on Handle: Always starts a draft (for Drag-to-Connect)
-  const handleHandleMouseDown = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
-    const node = nodes.find((n) => n.id === nodeId);
+  const handleHandleDown = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
+    const node = nodes.find(n => n.id === nodeId);
     if (!node) return;
-    
-    // Calculate exact start position
     const def = BLOCK_REGISTRY[node.type];
-    let count = 0; 
-    if (side === 'left') count = node.handles?.left ?? node.inputs ?? def?.connectors.left ?? 0;
-    else if (side === 'right') count = node.handles?.right ?? node.outputs ?? def?.connectors.right ?? 0;
-    else if (side === 'top') count = node.handles?.top ?? def?.connectors.top ?? 0;
-    else if (side === 'bottom') count = node.handles?.bottom ?? def?.connectors.bottom ?? 0;
-    const pos = getHandlePosition(node, side, idx, count);
-
-    let startType: 'source' | 'target' | 'universal' = 'source';
-    if (mode === 'flow' && side === 'left') startType = 'target';
-    if (mode === 'mindmap') startType = 'universal';
-
-    setConnectionDraft({ 
-        sourceNodeId: nodeId, 
-        sourceHandleIndex: idx, 
-        sourceSide: side, 
-        currentPosition: pos, 
-        startType 
+    const count = side === 'left' ? (node.handles?.left ?? node.inputs) : (node.handles?.right ?? node.outputs);
+    const pos = getHandlePosition(node, side, idx, count || 0);
+    
+    interact.setConnectionDraft({ 
+        sourceNodeId: nodeId, sourceHandleIndex: idx, sourceSide: side, currentPosition: pos, 
+        startType: mode === 'flow' && side === 'left' ? 'target' : 'source' 
     });
-  }, [nodes, mode]);
+  }, [nodes, mode, interact]);
 
-  // Handle MouseUp (Drop): Consolidates Logic for Connection Completion AND Auto-Create (Click)
-  const handleHandleMouseUp = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
+  const handleHandleUp = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
     e.stopPropagation();
+    const draft = interact.connectionDraft;
+    if (!draft) return;
     
-    if (!connectionDraft) return;
-
-    // CASE 1: Clicked (Released on same handle) -> Auto Create Node (MindMap Only)
-    if (connectionDraft.sourceNodeId === nodeId && connectionDraft.sourceHandleIndex === idx) {
-        setConnectionDraft(null); // Clear draft
-
-        if (mode === 'mindmap') {
-            const sourceNode = nodes.find(n => n.id === nodeId);
-            if (!sourceNode) return;
-
-            const offset = 350;
-            let newPos = { ...sourceNode.position };
-            let targetSide: HandleSide = 'left';
-
-            // Direction logic
-            switch(side) {
-                case 'right': newPos.x += offset; targetSide = 'left'; break;
-                case 'left': newPos.x -= offset; targetSide = 'right'; break;
-                case 'bottom': newPos.y += 200; targetSide = 'top'; break;
-                case 'top': newPos.y -= 200; targetSide = 'bottom'; break;
-            }
-
-            const newNodeId = generateId();
-            const newNode: NodeData = {
-                id: newNodeId, type: 'mindmap_node', label: 'New Topic', position: newPos,
-                width: 256, height: 140, handles: { top: 1, bottom: 1, left: 1, right: 1 }, inputs: 0, outputs: 0
-            };
-            addNode(newNode);
-            addEdge({ 
-                source: nodeId, sourceHandle: idx, sourceHandleSide: side, targetHandleSide: targetSide 
-            }, newNodeId, 0); 
-        }
-        return;
+    if (draft.sourceNodeId !== nodeId) {
+      addEdge(draft, nodeId, idx, side);
+    } else if (mode === 'mindmap') {
+       createConnectedNode(nodeId, side, idx); 
     }
+    interact.setConnectionDraft(null);
+  }, [interact, nodes, mode, addEdge, createConnectedNode]);
 
-    // CASE 2: Dragged to different node -> Connect
-    // Complete Connection logic (Flow & MindMap)
-    let edgeData: Partial<EdgeData>;
-    let targetId: string;
-    let targetIndex: number;
+  const handleCanvasMouseUp = useCallback((e: React.MouseEvent) => {
+      if (interact.connectionDraft && mode === 'mindmap') {
+          const worldPos = screenToWorld({x: e.clientX, y: e.clientY}, transform);
+          createConnectedNode(interact.connectionDraft.sourceNodeId, interact.connectionDraft.sourceSide, interact.connectionDraft.sourceHandleIndex, { x: snapToGrid(worldPos.x), y: snapToGrid(worldPos.y) });
+      }
+      interact.handleMouseUp((id, start, end) => { if(Math.abs(start.x-end.x)>1 || Math.abs(start.y-end.y)>1) pushSnapshot(); });
+  }, [interact, mode, transform, createConnectedNode, pushSnapshot]);
 
-    // Fix Reverse Connection (Input -> Output in Flow)
-    if (mode === 'flow' && connectionDraft.startType === 'target') {
-         edgeData = {
-             source: nodeId, sourceHandle: idx, sourceHandleSide: side,
-             target: connectionDraft.sourceNodeId, targetHandle: connectionDraft.sourceHandleIndex, targetHandleSide: connectionDraft.sourceSide
-         };
-         targetId = connectionDraft.sourceNodeId;
-         targetIndex = connectionDraft.sourceHandleIndex;
-    } else {
-         edgeData = {
-             source: connectionDraft.sourceNodeId, sourceHandle: connectionDraft.sourceHandleIndex, sourceHandleSide: connectionDraft.sourceSide,
-             target: nodeId, targetHandle: idx, targetHandleSide: side 
-         };
-         targetId = nodeId;
-         targetIndex = idx;
-    }
-    
-    addEdge(edgeData, targetId, targetIndex);
-    setConnectionDraft(null);
-  }, [nodes, connectionDraft, addEdge, mode, addNode]);
+  const incomingMap = useMemo(() => { const m = new Map(); edges.forEach(e => m.set(e.target, true)); return m; }, [edges]);
 
-  // --- Mouse Handlers Otimizados ---
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (e.button === 0) { 
-        setIsPanning(true); 
-        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
-        setSelectedNodeIds(new Set()); 
-        setSelectedEdgeId(null); 
-        setContextMenu(null);
-        setEdgeMenu(null); // Clear Edge Menu
-        setConnectionDraft(null); 
-    }
-  };
-
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    const dx = e.clientX - lastMousePosRef.current.x;
-    const dy = e.clientY - lastMousePosRef.current.y;
-    lastMousePosRef.current = { x: e.clientX, y: e.clientY };
-
-    if (isPanning) {
-        pan(dx, dy);
-    } else if (isDraggingNodeId) {
-        updateNodes(prev => prev.map(n => 
-            n.id === isDraggingNodeId 
-            ? { ...n, position: { x: n.position.x + dx/transform.zoom, y: n.position.y + dy/transform.zoom } } 
-            : n
-        ));
-    } else if (connectionDraft) {
-        setConnectionDraft(prev => prev ? { ...prev, currentPosition: screenToWorld({ x: e.clientX, y: e.clientY }, transform) } : null);
-    }
-  }, [isPanning, isDraggingNodeId, transform, pan, updateNodes, connectionDraft]);
-
-  const handleMouseUp = () => {
-    setIsPanning(false);
-    
-    // Logic: If we are dragging a connection and release mouse on CANVAS (not handle), we cancel.
-    if (connectionDraft) {
-        setConnectionDraft(null);
-    }
-    
-    if (isDraggingNodeId) {
-        updateNodes(prev => prev.map(n => 
-             n.id === isDraggingNodeId 
-             ? { ...n, position: { x: snapToGrid(n.position.x), y: snapToGrid(n.position.y) } } 
-             : n
-        ));
-
-        const original = dragStartSnapshotRef.current?.nodes.find(n => n.id === isDraggingNodeId);
-        const current = nodes.find(n => n.id === isDraggingNodeId);
-        
-        if (original && current) {
-             const moved = Math.abs(original.position.x - current.position.x) > 1 || Math.abs(original.position.y - current.position.y) > 1;
-             if (moved && dragStartSnapshotRef.current) {
-                 pushSnapshot(dragStartSnapshotRef.current);
-             }
-        }
-    }
-    
-    setIsDraggingNodeId(null);
-    dragStartSnapshotRef.current = null;
-  };
-
-  const handleEdgeSelect = useCallback((e: React.MouseEvent, id: string) => {
-      e.stopPropagation();
-      setSelectedEdgeId(id);
-      setSelectedNodeIds(new Set());
-      setContextMenu(null);
-      setEdgeMenu({
-          x: e.clientX,
-          y: e.clientY,
-          edgeId: id
-      });
-  }, []);
+  // Prevent rendering until DB check is complete to avoid flash of default content
+  if (!isLoaded) {
+      return <div className="w-full h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 text-gray-400">Loading Workspace...</div>;
+  }
 
   return (
     <div ref={containerRef} className="relative w-full h-screen overflow-hidden bg-gray-50 dark:bg-gray-950 outline-none"
-      onWheel={(e) => { e.preventDefault(); if (e.ctrlKey) zoom(-e.deltaY * 0.001, { x: e.clientX, y: e.clientY }); else pan(-e.deltaX, -e.deltaY); }}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onContextMenu={(e) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, worldPos: screenToWorld({ x: e.clientX, y: e.clientY }, transform), type: 'canvas' }); }}
-      tabIndex={0}
-    >
-      <BackgroundGrid transform={transform} isDark={isDark} customColor={customBgColor} />
+      onWheel={(e) => { e.preventDefault(); e.ctrlKey ? zoom(-e.deltaY * 0.001, {x:e.clientX,y:e.clientY}) : pan(-e.deltaX, -e.deltaY); }}
+      onMouseDown={interact.handleMouseDown} onMouseMove={interact.handleMouseMove} onMouseUp={handleCanvasMouseUp}
+      onContextMenu={(e) => { e.preventDefault(); setCtxMenu({x:e.clientX, y:e.clientY, worldPos: screenToWorld({x:e.clientX, y:e.clientY}, transform), type:'canvas'}); }} tabIndex={0}>
       
-      {/* Mode Switcher */}
-      <div className="absolute top-6 right-6 z-50 flex bg-white dark:bg-gray-800 rounded-lg p-1 border border-gray-200 dark:border-gray-700 shadow-sm">
-        <button onClick={() => switchMode('flow')} className={`flex items-center gap-2 px-3 py-1.5 rounded text-sm transition-colors ${mode === 'flow' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700'}`}><Workflow size={16}/> Flow</button>
-        <button onClick={() => switchMode('mindmap')} className={`flex items-center gap-2 px-3 py-1.5 rounded text-sm transition-colors ${mode === 'mindmap' ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-medium' : 'text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700'}`}><Network size={16}/> Mind Map</button>
+      <BackgroundGrid transform={transform} isDark={isDark} />
+      
+      {/* Top Bar with Saving Indicator */}
+      <div className="absolute top-6 right-6 z-50 flex items-center gap-3 pointer-events-none">
+        {isSaving && (
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-700 shadow-sm flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+            <Save size={14} className="text-gray-500 dark:text-gray-400 animate-pulse" />
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Saving...</span>
+          </div>
+        )}
+
+        <div className="flex bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-1 pointer-events-auto">
+          <button onClick={() => switchMode('flow')} className={`flex gap-2 px-3 py-1.5 rounded text-sm ${mode==='flow'?'bg-blue-100 text-blue-600':'text-gray-500'}`}><Workflow size={16}/> Flow</button>
+          <button onClick={() => switchMode('mindmap')} className={`flex gap-2 px-3 py-1.5 rounded text-sm ${mode==='mindmap'?'bg-indigo-100 text-indigo-600':'text-gray-500'}`}><Network size={16}/> Map</button>
+        </div>
       </div>
 
-      <GraphCanvasLayer nodes={nodes} edges={edges} transform={transform} mode={mode} selectedEdgeId={selectedEdgeId} connectionDraft={connectionDraft} transitionDuration={500} isSimulating={isSimulating} isDraggingNode={!!isDraggingNodeId} 
-        onEdgeSelect={handleEdgeSelect} 
-      />
+      <GraphCanvasLayer nodes={nodes} edges={edges} transform={transform} mode={mode} selectedEdgeId={interact.selectedEdgeId} connectionDraft={interact.connectionDraft} transitionDuration={500} isSimulating={isSimulating} isDraggingNode={!!interact.draggingNodeId} onEdgeSelect={(e, id) => interact.setSelectedEdgeId(id)} />
       
-      <GraphNodeLayer 
-        nodes={nodes} transform={transform} selectedNodeIds={selectedNodeIds} draggingNodeId={isDraggingNodeId} connectionDraft={connectionDraft} validationErrors={validationErrors} isSimulating={isSimulating} transitionDuration={500} incomingConnectionsMap={incomingConnectionsMap}
-        onNodeMouseDown={(e, id) => { 
-            e.stopPropagation(); 
-            setIsDraggingNodeId(id); 
-            lastMousePosRef.current = { x: e.clientX, y: e.clientY }; 
-            dragStartSnapshotRef.current = { nodes, edges }; 
-            setSelectedNodeIds(new Set([id])); 
-        }}
-        onNodeDoubleClick={(e, n) => { e.stopPropagation(); setEditingNode(n); }}
-        onHandleMouseUp={handleHandleMouseUp}
-        onHandleMouseDown={handleHandleMouseDown}
-        onContextMenu={(e, id) => { e.preventDefault(); e.stopPropagation(); setContextMenu({ x: e.clientX, y: e.clientY, worldPos: screenToWorld({ x: e.clientX, y: e.clientY }, transform), type: 'node', nodeId: id }); }}
-      />
-
-      {contextMenu && (
-        <div className="absolute top-0 left-0 w-full h-full z-50 pointer-events-none">
-          <div className="pointer-events-auto">
-            <ContextMenu position={{ x: contextMenu.x, y: contextMenu.y }} mode={mode} onClose={() => setContextMenu(null)} 
-              onAddNode={(type, label) => { const def = BLOCK_REGISTRY[type]; addNode({ id: generateId(), type, label, position: contextMenu.worldPos, width: 256, height: 140, inputs: def.connectors.left, outputs: def.connectors.right, handles: def.connectors }); }}
-              type={contextMenu.type} onDeleteNode={() => { if (contextMenu.nodeId) removeNodes([contextMenu.nodeId]); }} onEditNode={() => contextMenu.nodeId && setEditingNode(nodes.find(n => n.id === contextMenu.nodeId) || null)}
-            />
-          </div>
-          <div className="absolute inset-0 z-40 pointer-events-auto" onMouseDown={() => setContextMenu(null)} />
-        </div>
-      )}
-
-      {/* Edge Context Menu */}
-      {edgeMenu && (
-        <div className="absolute top-0 left-0 w-full h-full z-50 pointer-events-none">
-            <div className="pointer-events-auto">
-                <EdgeContextMenu 
-                    position={{ x: edgeMenu.x, y: edgeMenu.y }}
-                    onClose={() => setEdgeMenu(null)}
-                    onDelete={() => { removeEdge(edgeMenu.edgeId); setSelectedEdgeId(null); }}
-                    onColorChange={(color) => updateEdgeData(edgeMenu.edgeId, { color })}
-                />
-            </div>
-            <div className="absolute inset-0 z-40 pointer-events-auto" onMouseDown={() => setEdgeMenu(null)} />
-        </div>
-      )}
-
-      {editingNode && <EditNodeModal node={editingNode} isOpen={!!editingNode} onClose={() => setEditingNode(null)} onSave={(id, l, t) => updateNodeData(id, { label: l, type: t })} />}
+      <GraphNodeLayer nodes={nodes} transform={transform} selectedNodeIds={interact.selectedNodeIds} draggingNodeId={interact.draggingNodeId} connectionDraft={interact.connectionDraft} validationErrors={validationErrors} isSimulating={isSimulating} transitionDuration={500} incomingConnectionsMap={incomingMap}
+        onNodeMouseDown={interact.startNodeDrag} onNodeDoubleClick={(e, n) => { e.stopPropagation(); setEditingNode(n.id); }} onHandleMouseDown={handleHandleDown} onHandleMouseUp={handleHandleUp}
+        onContextMenu={(e, id) => { e.preventDefault(); e.stopPropagation(); setCtxMenu({x:e.clientX, y:e.clientY, worldPos:{x:0,y:0}, type:'node', nodeId:id}); }} />
       
-      <GraphControls isDark={isDark} toggleTheme={toggleTheme} isSimulating={isSimulating} canRunSimulation={canRunSimulation} toggleSimulation={() => setIsSimulating(p => !p)} validationErrors={validationErrors} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onZoomIn={() => zoom(0.1)} onZoomOut={() => zoom(-0.1)} onResetView={reset} 
-        onAutoLayout={handleAutoLayout}
-        getNodeLabel={id => nodes.find(n => n.id === id)?.label || ''} onUpload={() => {}} onDownload={handleDownload} currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} />
+      {contextMenu && <ContextMenu position={{x:contextMenu.x, y:contextMenu.y}} mode={mode} onClose={()=>setCtxMenu(null)} type={contextMenu.type} onDeleteNode={()=>{if(contextMenu.nodeId) removeNodes([contextMenu.nodeId])}} onEditNode={()=>{if(contextMenu.nodeId) setEditingNode(contextMenu.nodeId)}} onAddNode={(t, l) => addNode({id: generateId(), type:t, label:l, position:contextMenu.worldPos, width:256, height:100, inputs:0, outputs:0})} />}
+      
+      {editingNode && <EditNodeModal node={nodes.find(n=>n.id===editingNode)!} isOpen={!!editingNode} onClose={()=>setEditingNode(null)} 
+        onSave={(id, l, t, d) => { 
+            const def = BLOCK_REGISTRY[t]; 
+            updateNodeData(id, { 
+              label: l, type: t, data: d,
+              inputs: def?.connectors.left, outputs: def?.connectors.right 
+            }); 
+        }} 
+      />}
+      
+      <GraphControls isDark={isDark} toggleTheme={toggleTheme} isSimulating={isSimulating} canRunSimulation={isValid} toggleSimulation={()=>setIsSimulating(p=>!p)} validationErrors={validationErrors} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onZoomIn={()=>zoom(0.1)} onZoomOut={()=>zoom(-0.1)} onResetView={reset} 
+      onAutoLayout={()=> { pushSnapshot(); updateNodes(() => calculateAutoLayout(nodes, edges, mode)); reset(); }} getNodeLabel={id=>nodes.find(n=>n.id===id)?.label||''} onUpload={()=>{}} onDownload={()=>{}} currentBgColor={null} onBgColorChange={()=>{}} />
     </div>
   );
 };
