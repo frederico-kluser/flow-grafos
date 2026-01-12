@@ -11,13 +11,14 @@ interface NodeHandleListProps {
   nodeHeight: number;
   isConnecting: boolean;
   connectionDraft: ConnectionDraft | null;
-  onHandleClick: (e: React.MouseEvent, nodeId: string, index: number, side: 'top'|'bottom'|'left'|'right') => void;
+  onHandleMouseDown?: (e: React.MouseEvent, nodeId: string, index: number, side: 'top'|'bottom'|'left'|'right') => void;
+  onHandleMouseUp?: (e: React.MouseEvent, nodeId: string, index: number, side: 'top'|'bottom'|'left'|'right') => void;
   isOmniDirectional?: boolean;
 }
 
 export const NodeHandleList = memo(({
   nodeId, count, side, nodeWidth, nodeHeight, isConnecting,
-  connectionDraft, onHandleClick, isOmniDirectional = false
+  connectionDraft, onHandleMouseDown, onHandleMouseUp, isOmniDirectional = false
 }: NodeHandleListProps) => {
   
   if (count === 0) return null;
@@ -74,7 +75,8 @@ export const NodeHandleList = memo(({
                 <Handle
                     side={side} nodeId={nodeId} index={i}
                     isConnecting={isConnecting} isValidTarget={isValidTarget} isConnectionStart={isConnectionStart}
-                    onClick={(e, nid, idx, s) => onHandleClick(e, nid, idx, s)}
+                    onMouseDown={(e, nid, idx, s) => onHandleMouseDown && onHandleMouseDown(e, nid, idx, s)}
+                    onMouseUp={(e, nid, idx, s) => onHandleMouseUp && onHandleMouseUp(e, nid, idx, s)}
                 />
              </div>
           </div>

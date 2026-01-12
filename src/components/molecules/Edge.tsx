@@ -1,8 +1,7 @@
 import React, { memo, useMemo } from 'react';
 import { Position } from '../../shared/types/common';
 import { EditorMode } from '../../features/graph/types';
-import { getFlowPath, getMindMapPath } from '../../features/graph/utils/bezier';
-import { Trash2 } from 'lucide-react';
+import { getPCBPath } from '../../features/graph/utils/pcb-path';
 
 interface EdgeProps {
   id?: string;
@@ -16,32 +15,39 @@ interface EdgeProps {
   enableTransition?: boolean;
   transitionDuration?: number;
   isExecuting?: boolean;
+  color?: string; // New Prop
   onSelect?: (e: React.MouseEvent, id: string) => void;
-  onDelete?: (id: string) => void;
+  // onDelete removed here, handled by external menu
 }
 
 export const Edge = memo(({ 
   id, source, target, sourceSide = 'right', targetSide = 'left', mode = 'flow',
   isSelected, isDraft = false, enableTransition = true, transitionDuration = 500,
-  isExecuting = false, onSelect, onDelete 
+  isExecuting = false, color, onSelect
 }: EdgeProps) => {
   
-  const [path, center] = useMemo(() => {
-    if (mode === 'mindmap') {
-        return getMindMapPath(source, target, sourceSide, targetSide);
-    }
-    return getFlowPath(source, target);
-  }, [source, target, sourceSide, targetSide, mode]);
+  // Use PCB Path Algorithm for technical look
+  const [path] = useMemo(() => {
+    return getPCBPath(source, target, sourceSide, targetSide, 12);
+  }, [source, target, sourceSide, targetSide]);
 
   const pathStyle: React.CSSProperties = {
-    transitionProperty: enableTransition ? 'd, stroke, stroke-width' : 'none',
+    transitionProperty: enableTransition ? 'd' : 'none',
     transitionDuration: enableTransition ? `${transitionDuration}ms` : '0ms',
-    transitionTimingFunction: 'cubic-bezier(0.2,0.8,0.2,1)',
+    transitionTimingFunction: 'ease-out',
   };
+
+  // --- PCB STYLING CONSTANTS ---
+  const defaultCopper = '#d97706'; // amber-600
+  const activeColor = color || defaultCopper;
+  
+  // Selection glow
+  const strokeColor = isDraft ? '#3b82f6' : isSelected ? '#3b82f6' : activeColor;
+  const traceWidth = isSelected ? 4 : 2.5;
 
   if (isDraft) {
     return (
-      <path d={path} fill="none" strokeWidth="3" strokeDasharray="5,5" className="animate-pulse pointer-events-none stroke-blue-500" />
+      <path d={path} fill="none" strokeWidth="2" strokeDasharray="5,5" className="animate-pulse pointer-events-none stroke-blue-500" />
     );
   }
 
@@ -49,30 +55,36 @@ export const Edge = memo(({
 
   return (
     <g className="group pointer-events-auto animate-in fade-in duration-500">
+      
+      {/* 1. Invisible Interaction Hitbox (Wider) */}
       <path d={path} fill="none" stroke="transparent" strokeWidth="20" className="cursor-pointer" style={pathStyle} onClick={(e) => id && onSelect && onSelect(e, id)} />
-      <path id={pathId} d={path} fill="none" strokeWidth={isSelected ? "3" : "2"} style={pathStyle}
-        className={`pointer-events-none transition-colors ${
-          isSelected ? 'stroke-blue-500' : isExecuting ? 'stroke-green-500' : 'stroke-slate-400 dark:stroke-slate-600 group-hover:stroke-blue-400 dark:group-hover:stroke-blue-400'
+      
+      {/* 2. "Teardrop" Pads (Start and End) */}
+      <circle cx={source.x} cy={source.y} r={traceWidth * 1.5} fill={strokeColor} style={{ transition: 'fill 300ms' }} />
+      <circle cx={target.x} cy={target.y} r={traceWidth * 1.5} fill={strokeColor} style={{ transition: 'fill 300ms' }} />
+
+      {/* 3. The Copper Trace */}
+      <path
+        id={pathId}
+        d={path}
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth={traceWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={pathStyle}
+        className={`pointer-events-none transition-all duration-300 shadow-sm ${
+           isExecuting ? 'stroke-green-400' : ''
         }`}
       />
+
+      {/* 4. Electron Flow Animation (Signal Packet) */}
       {isExecuting && (
-        <circle r="4" fill="#22C55E">
-          <animateMotion dur="1.5s" repeatCount="indefinite" rotate="auto" calcMode="spline" keySplines="0.4 0 0.2 1">
+        <circle r="3" fill="#ffffff">
+          <animateMotion dur="1s" repeatCount="indefinite" rotate="auto" calcMode="linear" keyPoints="0;1" keyTimes="0;1">
             <mpath href={`#${pathId}`} />
           </animateMotion>
         </circle>
-      )}
-      {isSelected && id && onDelete && (
-        <foreignObject x={center.x - 16} y={center.y - 16} width={32} height={32} className="overflow-visible">
-          <div className="flex items-center justify-center w-8 h-8">
-            <button
-              className="w-8 h-8 bg-white dark:bg-gray-700 text-red-500 dark:text-red-400 rounded-full shadow-md border border-gray-200 dark:border-gray-600 flex items-center justify-center hover:bg-red-50 dark:hover:bg-red-900/30 transition-all scale-0 animate-in zoom-in duration-200"
-              onClick={(e) => { e.stopPropagation(); onDelete(id); }}
-            >
-              <Trash2 size={14} />
-            </button>
-          </div>
-        </foreignObject>
       )}
     </g>
   );

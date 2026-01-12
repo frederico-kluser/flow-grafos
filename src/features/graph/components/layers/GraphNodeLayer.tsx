@@ -16,14 +16,15 @@ interface GraphNodeLayerProps {
   
   onNodeMouseDown: (e: React.MouseEvent, id: string) => void;
   onNodeDoubleClick: (e: React.MouseEvent, node: NodeData) => void;
-  onHandleClick: (e: React.MouseEvent, nodeId: string, index: number, side: 'top'|'bottom'|'left'|'right') => void;
+  onHandleMouseUp: (e: React.MouseEvent, nodeId: string, index: number, side: 'top'|'bottom'|'left'|'right') => void;
+  onHandleMouseDown: (e: React.MouseEvent, nodeId: string, index: number, side: 'top'|'bottom'|'left'|'right') => void;
   onContextMenu: (e: React.MouseEvent, id: string) => void;
 }
 
 export const GraphNodeLayer = memo(({
   nodes, transform, selectedNodeIds, draggingNodeId, connectionDraft,
   validationErrors, isSimulating, transitionDuration, incomingConnectionsMap,
-  onNodeMouseDown, onNodeDoubleClick, onHandleClick, onContextMenu
+  onNodeMouseDown, onNodeDoubleClick, onHandleMouseUp, onHandleMouseDown, onContextMenu
 }: GraphNodeLayerProps) => {
 
   return (
@@ -51,7 +52,8 @@ export const GraphNodeLayer = memo(({
               connectionDraft={connectionDraft}
               onMouseDown={onNodeMouseDown}
               onDoubleClick={onNodeDoubleClick}
-              onHandleClick={onHandleClick}
+              onHandleMouseUp={onHandleMouseUp}
+              onHandleMouseDown={onHandleMouseDown}
               onContextMenu={onContextMenu}
             />
           );

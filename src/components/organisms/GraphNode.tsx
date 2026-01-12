@@ -18,13 +18,14 @@ interface GraphNodeProps {
   connectionDraft: ConnectionDraft | null;
   onMouseDown: (e: React.MouseEvent, id: string) => void;
   onDoubleClick: (e: React.MouseEvent, node: NodeData) => void;
-  onHandleClick: (e: React.MouseEvent, nodeId: string, handleIndex: number, side: 'top'|'bottom'|'left'|'right') => void;
+  onHandleMouseUp: (e: React.MouseEvent, nodeId: string, handleIndex: number, side: 'top'|'bottom'|'left'|'right') => void;
+  onHandleMouseDown: (e: React.MouseEvent, nodeId: string, handleIndex: number, side: 'top'|'bottom'|'left'|'right') => void;
   onContextMenu: (e: React.MouseEvent, id: string) => void;
 }
 
 export const GraphNode = memo(({ 
   node, isSelected, isDragging, transitionDuration, connectionDraft, 
-  onMouseDown, onDoubleClick, onHandleClick, onContextMenu
+  onMouseDown, onDoubleClick, onHandleMouseUp, onHandleMouseDown, onContextMenu
 }: GraphNodeProps) => {
   
   const { updateNodeData } = useGraphState();
@@ -84,10 +85,10 @@ export const GraphNode = memo(({
 
       {node.status === 'running' && <div className="absolute inset-0 border-2 border-amber-400 rounded-xl animate-pulse pointer-events-none" />}
 
-      <NodeHandleList nodeId={node.id} count={leftCount} side="left" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleClick={(e, nid, idx) => onHandleClick(e, nid, idx, 'left')} />
-      <NodeHandleList nodeId={node.id} count={rightCount} side="right" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleClick={(e, nid, idx) => onHandleClick(e, nid, idx, 'right')} />
-      <NodeHandleList nodeId={node.id} count={topCount} side="top" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleClick={(e, nid, idx) => onHandleClick(e, nid, idx, 'top')} />
-      <NodeHandleList nodeId={node.id} count={bottomCount} side="bottom" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleClick={(e, nid, idx) => onHandleClick(e, nid, idx, 'bottom')} />
+      <NodeHandleList nodeId={node.id} count={leftCount} side="left" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleMouseUp={(e, nid, idx, s) => onHandleMouseUp(e, nid, idx, s)} onHandleMouseDown={(e, nid, idx, s) => onHandleMouseDown(e, nid, idx, s)} />
+      <NodeHandleList nodeId={node.id} count={rightCount} side="right" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleMouseUp={(e, nid, idx, s) => onHandleMouseUp(e, nid, idx, s)} onHandleMouseDown={(e, nid, idx, s) => onHandleMouseDown(e, nid, idx, s)} />
+      <NodeHandleList nodeId={node.id} count={topCount} side="top" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleMouseUp={(e, nid, idx, s) => onHandleMouseUp(e, nid, idx, s)} onHandleMouseDown={(e, nid, idx, s) => onHandleMouseDown(e, nid, idx, s)} />
+      <NodeHandleList nodeId={node.id} count={bottomCount} side="bottom" nodeWidth={node.width} nodeHeight={node.height} isConnecting={isConnecting} connectionDraft={connectionDraft} isOmniDirectional={isMindMapNode} onHandleMouseUp={(e, nid, idx, s) => onHandleMouseUp(e, nid, idx, s)} onHandleMouseDown={(e, nid, idx, s) => onHandleMouseDown(e, nid, idx, s)} />
     </div>
   );
 });

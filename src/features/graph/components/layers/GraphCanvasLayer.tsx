@@ -16,12 +16,11 @@ interface GraphCanvasLayerProps {
   isSimulating: boolean;
   isDraggingNode: boolean;
   onEdgeSelect: (e: React.MouseEvent, id: string) => void;
-  onEdgeDelete: (id: string) => void;
 }
 
 export const GraphCanvasLayer = memo(({
   nodes, edges, transform, mode, selectedEdgeId, connectionDraft,
-  transitionDuration, isSimulating, isDraggingNode, onEdgeSelect, onEdgeDelete
+  transitionDuration, isSimulating, isDraggingNode, onEdgeSelect
 }: GraphCanvasLayerProps) => {
 
   const resolveHandlePos = (node: NodeData, side: any, index: number) => {
@@ -66,8 +65,8 @@ export const GraphCanvasLayer = memo(({
               transitionDuration={transitionDuration}
               enableTransition={!isDraggingNode}
               isExecuting={isSimulating && source.status === 'success'}
+              color={edge.color}
               onSelect={onEdgeSelect}
-              onDelete={onEdgeDelete}
             />
           );
         })}

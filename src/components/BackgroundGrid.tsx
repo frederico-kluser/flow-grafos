@@ -12,9 +12,15 @@ export const BackgroundGrid: React.FC<BackgroundGridProps> = ({ transform, isDar
   const offsetX = transform.x % gridSize;
   const offsetY = transform.y % gridSize;
 
-  const defaultBg = isDark ? '#030712' : '#f9fafb';
+  // PCB Styles
+  // Dark substrate: #111827 (gray-900) or a very deep green #064e3b
+  // Let's stick to a high-contrast Technical Dark Mode
+  
+  const defaultBg = isDark ? '#0f172a' : '#f0f9ff'; // Slate-900 vs Sky-50
   const bgColor = customColor || defaultBg;
-  const dotColor = isDark ? '#374151' : '#cbd5e1';
+  
+  // Grid dots look like via drill holes or grid references
+  const dotColor = isDark ? '#334155' : '#cbd5e1'; // Slate-700
 
   return (
     <div

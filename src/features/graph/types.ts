@@ -59,6 +59,7 @@ export interface EdgeData {
   target: string;
   targetHandle: number;
   targetHandleSide?: HandleSide;
+  color?: string; // New: Custom trace color
 }
 
 export interface ConnectionDraft {

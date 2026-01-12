@@ -7,10 +7,11 @@ interface HandleProps {
   isConnecting: boolean;
   isValidTarget: boolean;
   isConnectionStart: boolean;
-  onClick?: (e: React.MouseEvent, nodeId: string, index: number, side: 'top' | 'bottom' | 'left' | 'right') => void;
+  onMouseDown?: (e: React.MouseEvent, nodeId: string, index: number, side: 'top' | 'bottom' | 'left' | 'right') => void;
+  onMouseUp?: (e: React.MouseEvent, nodeId: string, index: number, side: 'top' | 'bottom' | 'left' | 'right') => void;
 }
 
-export const Handle = memo(({ side, nodeId, index, isConnecting, isValidTarget, isConnectionStart, onClick }: HandleProps) => {
+export const Handle = memo(({ side, nodeId, index, isConnecting, isValidTarget, isConnectionStart, onMouseDown, onMouseUp }: HandleProps) => {
   let positionClass = '';
   
   switch(side) {
@@ -35,8 +36,15 @@ export const Handle = memo(({ side, nodeId, index, isConnecting, isValidTarget, 
   return (
     <div
       className={`absolute ${positionClass} w-10 h-10 flex items-center justify-center cursor-crosshair group/handle z-50`}
-      onMouseDown={(e) => e.stopPropagation()}
-      onClick={(e) => onClick && onClick(e, nodeId, index, side)}
+      onMouseDown={(e) => {
+          e.stopPropagation();
+          if (onMouseDown) onMouseDown(e, nodeId, index, side);
+      }}
+      onMouseUp={(e) => {
+          e.stopPropagation(); // Vital: Prevents canvas MouseUp from cancelling the draft
+          if (onMouseUp) onMouseUp(e, nodeId, index, side);
+      }}
+      onClick={(e) => e.stopPropagation()} // Prevent bubble
     >
       <div className={`${styles} rounded-full box-border`} />
     </div>

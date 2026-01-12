@@ -85,6 +85,11 @@ export const useGraphState = () => {
     setNodes((prev) => prev.map(n => n.id === id ? { ...n, ...updates } : n));
   }, [takeSnapshot]);
 
+  const updateEdgeData = useCallback((id: string, updates: Partial<EdgeData>) => {
+    takeSnapshot();
+    setEdges((prev) => prev.map(e => e.id === id ? { ...e, ...updates } : e));
+  }, [takeSnapshot]);
+
   const addEdge = useCallback((draft: ConnectionDraft | Partial<EdgeData>, targetNodeId: string, targetHandleIndex: number) => {
     const isDraft = 'sourceNodeId' in draft;
     
@@ -125,7 +130,7 @@ export const useGraphState = () => {
   }, [takeSnapshot]);
 
   return { 
-    nodes, edges, addNode, removeNodes, updateNodes, updateNodeData, 
+    nodes, edges, addNode, removeNodes, updateNodes, updateNodeData, updateEdgeData,
     addEdge, removeEdge, loadGraph, undo, redo, pushSnapshot, canUndo, canRedo 
   };
 };

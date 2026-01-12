@@ -17,6 +17,7 @@ import { Position, NodeData, ConnectionDraft, FlowProject, EdgeData, HandleSide 
 
 import { BackgroundGrid } from '../../components/BackgroundGrid';
 import { ContextMenu } from '../../components/organisms/ContextMenu';
+import { EdgeContextMenu } from '../../components/organisms/EdgeContextMenu';
 import { EditNodeModal } from '../../components/organisms/EditNodeModal';
 import { GraphControls } from '../../components/molecules/GraphControls';
 import { GraphCanvasLayer } from './components/layers/GraphCanvasLayer';
@@ -26,7 +27,12 @@ export const GraphEditor: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   
   // Hooks Globais
-  const { nodes, edges, updateNodes, updateNodeData, addEdge, removeEdge, removeNodes, addNode, loadGraph, undo, redo, pushSnapshot, canUndo, canRedo } = useGraphState();
+  const { 
+      nodes, edges, updateNodes, updateNodeData, updateEdgeData, 
+      addEdge, removeEdge, removeNodes, addNode, loadGraph, 
+      undo, redo, pushSnapshot, canUndo, canRedo 
+  } = useGraphState();
+
   const { transform, pan, zoom, reset, setTransform } = useViewport();
   const { isDark, toggleTheme } = useTheme();
   const { mode, switchMode } = useGraphMode({ nodes, edges, viewport: transform, loadGraph, setTransform });
@@ -45,8 +51,11 @@ export const GraphEditor: React.FC = () => {
   const [customBgColor, setCustomBgColor] = useState<string | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
   const [editingNode, setEditingNode] = useState<NodeData | null>(null);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; worldPos: Position; type: 'canvas' | 'node'; nodeId?: string; } | null>(null);
   
+  // Context Menus
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; worldPos: Position; type: 'canvas' | 'node'; nodeId?: string; } | null>(null);
+  const [edgeMenu, setEdgeMenu] = useState<{ x: number; y: number; edgeId: string; } | null>(null);
+
   const dragStartSnapshotRef = useRef<{ nodes: NodeData[], edges: EdgeData[] } | null>(null);
   
   const incomingConnectionsMap = useMemo(() => {
@@ -68,69 +77,96 @@ export const GraphEditor: React.FC = () => {
     document.body.appendChild(a); a.click(); a.remove();
   }, [nodes, edges, transform, mode]);
 
-  const handleHandleClick = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
+  // MouseDown on Handle: Always starts a draft (for Drag-to-Connect)
+  const handleHandleMouseDown = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
+    const node = nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    
+    // Calculate exact start position
+    const def = BLOCK_REGISTRY[node.type];
+    let count = 0; 
+    if (side === 'left') count = node.handles?.left ?? node.inputs ?? def?.connectors.left ?? 0;
+    else if (side === 'right') count = node.handles?.right ?? node.outputs ?? def?.connectors.right ?? 0;
+    else if (side === 'top') count = node.handles?.top ?? def?.connectors.top ?? 0;
+    else if (side === 'bottom') count = node.handles?.bottom ?? def?.connectors.bottom ?? 0;
+    const pos = getHandlePosition(node, side, idx, count);
+
+    let startType: 'source' | 'target' | 'universal' = 'source';
+    if (mode === 'flow' && side === 'left') startType = 'target';
+    if (mode === 'mindmap') startType = 'universal';
+
+    setConnectionDraft({ 
+        sourceNodeId: nodeId, 
+        sourceHandleIndex: idx, 
+        sourceSide: side, 
+        currentPosition: pos, 
+        startType 
+    });
+  }, [nodes, mode]);
+
+  // Handle MouseUp (Drop): Consolidates Logic for Connection Completion AND Auto-Create (Click)
+  const handleHandleMouseUp = useCallback((e: React.MouseEvent, nodeId: string, idx: number, side: HandleSide) => {
     e.stopPropagation();
     
-    // Mind Map Auto-Create
-    if (mode === 'mindmap') {
-        const sourceNode = nodes.find(n => n.id === nodeId);
-        if (!sourceNode) return;
-        
-        let newPos = { ...sourceNode.position };
-        const offset = 300;
-        const verticalOffset = 200;
-        
-        let targetSide: HandleSide = 'left';
+    if (!connectionDraft) return;
 
-        if(side === 'right') { 
-            newPos.x += offset; 
-            targetSide = 'left';
-        }
-        else if(side === 'left') { 
-            newPos.x -= offset; 
-            targetSide = 'right';
-        }
-        else if(side === 'bottom') { 
-            newPos.y += verticalOffset; 
-            targetSide = 'top';
-        }
-        else if(side === 'top') { 
-            newPos.y -= verticalOffset; 
-            targetSide = 'bottom';
-        }
+    // CASE 1: Clicked (Released on same handle) -> Auto Create Node (MindMap Only)
+    if (connectionDraft.sourceNodeId === nodeId && connectionDraft.sourceHandleIndex === idx) {
+        setConnectionDraft(null); // Clear draft
 
-        const newNodeId = generateId();
-        const newNode: NodeData = {
-            id: newNodeId, type: 'mindmap_node', label: 'New Topic', position: newPos,
-            width: 256, height: 140, handles: { top: 1, bottom: 1, left: 1, right: 1 }, inputs: 0, outputs: 0
-        };
-        addNode(newNode);
-        
-        // Use Partial<EdgeData> to specify exact connection sides
-        addEdge({ 
-            source: nodeId, 
-            sourceHandle: idx, 
-            sourceHandleSide: side, 
-            targetHandleSide: targetSide 
-        }, newNodeId, 0); 
+        if (mode === 'mindmap') {
+            const sourceNode = nodes.find(n => n.id === nodeId);
+            if (!sourceNode) return;
+
+            const offset = 350;
+            let newPos = { ...sourceNode.position };
+            let targetSide: HandleSide = 'left';
+
+            // Direction logic
+            switch(side) {
+                case 'right': newPos.x += offset; targetSide = 'left'; break;
+                case 'left': newPos.x -= offset; targetSide = 'right'; break;
+                case 'bottom': newPos.y += 200; targetSide = 'top'; break;
+                case 'top': newPos.y -= 200; targetSide = 'bottom'; break;
+            }
+
+            const newNodeId = generateId();
+            const newNode: NodeData = {
+                id: newNodeId, type: 'mindmap_node', label: 'New Topic', position: newPos,
+                width: 256, height: 140, handles: { top: 1, bottom: 1, left: 1, right: 1 }, inputs: 0, outputs: 0
+            };
+            addNode(newNode);
+            addEdge({ 
+                source: nodeId, sourceHandle: idx, sourceHandleSide: side, targetHandleSide: targetSide 
+            }, newNodeId, 0); 
+        }
         return;
     }
 
-    // Flow Logic
-    if (!connectionDraft) {
-      const node = nodes.find((n) => n.id === nodeId);
-      if (!node) return;
-      const def = BLOCK_REGISTRY[node.type];
-      let count = 0; 
-      if (side === 'left') count = node.handles?.left ?? node.inputs ?? def?.connectors.left ?? 0;
-      else if (side === 'right') count = node.handles?.right ?? node.outputs ?? def?.connectors.right ?? 0;
+    // CASE 2: Dragged to different node -> Connect
+    // Complete Connection logic (Flow & MindMap)
+    let edgeData: Partial<EdgeData>;
+    let targetId: string;
+    let targetIndex: number;
 
-      const pos = getHandlePosition(node, side, idx, count);
-      setConnectionDraft({ sourceNodeId: nodeId, sourceHandleIndex: idx, sourceSide: side, currentPosition: pos, startType: side === 'left' ? 'target' : 'source' as any });
-      return;
+    // Fix Reverse Connection (Input -> Output in Flow)
+    if (mode === 'flow' && connectionDraft.startType === 'target') {
+         edgeData = {
+             source: nodeId, sourceHandle: idx, sourceHandleSide: side,
+             target: connectionDraft.sourceNodeId, targetHandle: connectionDraft.sourceHandleIndex, targetHandleSide: connectionDraft.sourceSide
+         };
+         targetId = connectionDraft.sourceNodeId;
+         targetIndex = connectionDraft.sourceHandleIndex;
+    } else {
+         edgeData = {
+             source: connectionDraft.sourceNodeId, sourceHandle: connectionDraft.sourceHandleIndex, sourceHandleSide: connectionDraft.sourceSide,
+             target: nodeId, targetHandle: idx, targetHandleSide: side 
+         };
+         targetId = nodeId;
+         targetIndex = idx;
     }
-    if (connectionDraft.sourceNodeId === nodeId) return; 
-    addEdge(connectionDraft, nodeId, idx);
+    
+    addEdge(edgeData, targetId, targetIndex);
     setConnectionDraft(null);
   }, [nodes, connectionDraft, addEdge, mode, addNode]);
 
@@ -142,13 +178,13 @@ export const GraphEditor: React.FC = () => {
         lastMousePosRef.current = { x: e.clientX, y: e.clientY };
         setSelectedNodeIds(new Set()); 
         setSelectedEdgeId(null); 
-        setContextMenu(null); 
+        setContextMenu(null);
+        setEdgeMenu(null); // Clear Edge Menu
         setConnectionDraft(null); 
     }
   };
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    // Calculamos delta baseada na ref para performance síncrona
     const dx = e.clientX - lastMousePosRef.current.x;
     const dy = e.clientY - lastMousePosRef.current.y;
     lastMousePosRef.current = { x: e.clientX, y: e.clientY };
@@ -169,15 +205,18 @@ export const GraphEditor: React.FC = () => {
   const handleMouseUp = () => {
     setIsPanning(false);
     
+    // Logic: If we are dragging a connection and release mouse on CANVAS (not handle), we cancel.
+    if (connectionDraft) {
+        setConnectionDraft(null);
+    }
+    
     if (isDraggingNodeId) {
-        // Snap to grid on release
         updateNodes(prev => prev.map(n => 
              n.id === isDraggingNodeId 
              ? { ...n, position: { x: snapToGrid(n.position.x), y: snapToGrid(n.position.y) } } 
              : n
         ));
 
-        // Salva histórico apenas se houve movimento real
         const original = dragStartSnapshotRef.current?.nodes.find(n => n.id === isDraggingNodeId);
         const current = nodes.find(n => n.id === isDraggingNodeId);
         
@@ -192,6 +231,18 @@ export const GraphEditor: React.FC = () => {
     setIsDraggingNodeId(null);
     dragStartSnapshotRef.current = null;
   };
+
+  const handleEdgeSelect = useCallback((e: React.MouseEvent, id: string) => {
+      e.stopPropagation();
+      setSelectedEdgeId(id);
+      setSelectedNodeIds(new Set());
+      setContextMenu(null);
+      setEdgeMenu({
+          x: e.clientX,
+          y: e.clientY,
+          edgeId: id
+      });
+  }, []);
 
   return (
     <div ref={containerRef} className="relative w-full h-screen overflow-hidden bg-gray-50 dark:bg-gray-950 outline-none"
@@ -210,7 +261,9 @@ export const GraphEditor: React.FC = () => {
         <button onClick={() => switchMode('mindmap')} className={`flex items-center gap-2 px-3 py-1.5 rounded text-sm transition-colors ${mode === 'mindmap' ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-medium' : 'text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700'}`}><Network size={16}/> Mind Map</button>
       </div>
 
-      <GraphCanvasLayer nodes={nodes} edges={edges} transform={transform} mode={mode} selectedEdgeId={selectedEdgeId} connectionDraft={connectionDraft} transitionDuration={500} isSimulating={isSimulating} isDraggingNode={!!isDraggingNodeId} onEdgeSelect={(e, id) => { e.stopPropagation(); setSelectedEdgeId(id); }} onEdgeDelete={removeEdge} />
+      <GraphCanvasLayer nodes={nodes} edges={edges} transform={transform} mode={mode} selectedEdgeId={selectedEdgeId} connectionDraft={connectionDraft} transitionDuration={500} isSimulating={isSimulating} isDraggingNode={!!isDraggingNodeId} 
+        onEdgeSelect={handleEdgeSelect} 
+      />
       
       <GraphNodeLayer 
         nodes={nodes} transform={transform} selectedNodeIds={selectedNodeIds} draggingNodeId={isDraggingNodeId} connectionDraft={connectionDraft} validationErrors={validationErrors} isSimulating={isSimulating} transitionDuration={500} incomingConnectionsMap={incomingConnectionsMap}
@@ -222,7 +275,8 @@ export const GraphEditor: React.FC = () => {
             setSelectedNodeIds(new Set([id])); 
         }}
         onNodeDoubleClick={(e, n) => { e.stopPropagation(); setEditingNode(n); }}
-        onHandleClick={handleHandleClick}
+        onHandleMouseUp={handleHandleMouseUp}
+        onHandleMouseDown={handleHandleMouseDown}
         onContextMenu={(e, id) => { e.preventDefault(); e.stopPropagation(); setContextMenu({ x: e.clientX, y: e.clientY, worldPos: screenToWorld({ x: e.clientX, y: e.clientY }, transform), type: 'node', nodeId: id }); }}
       />
 
@@ -235,6 +289,21 @@ export const GraphEditor: React.FC = () => {
             />
           </div>
           <div className="absolute inset-0 z-40 pointer-events-auto" onMouseDown={() => setContextMenu(null)} />
+        </div>
+      )}
+
+      {/* Edge Context Menu */}
+      {edgeMenu && (
+        <div className="absolute top-0 left-0 w-full h-full z-50 pointer-events-none">
+            <div className="pointer-events-auto">
+                <EdgeContextMenu 
+                    position={{ x: edgeMenu.x, y: edgeMenu.y }}
+                    onClose={() => setEdgeMenu(null)}
+                    onDelete={() => { removeEdge(edgeMenu.edgeId); setSelectedEdgeId(null); }}
+                    onColorChange={(color) => updateEdgeData(edgeMenu.edgeId, { color })}
+                />
+            </div>
+            <div className="absolute inset-0 z-40 pointer-events-auto" onMouseDown={() => setEdgeMenu(null)} />
         </div>
       )}
 
