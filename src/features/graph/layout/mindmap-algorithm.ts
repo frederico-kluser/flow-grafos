@@ -20,9 +20,9 @@ interface TreeNode {
 
 /**
  * Calculates a 'smart' position for a new node relative to its parent.
- * This is a pure function used when manually adding nodes via context menu.
+ * Uses standardized spacing and simple collision detection to avoid overlaps.
  * 
- * @param allNodes - Current list of nodes (not used in current heuristic but kept for collision future-proofing)
+ * @param allNodes - Current list of nodes to check collisions against
  * @param parent - The source node
  * @param side - The side where the new node is being added
  * @returns {x, y} coordinates
@@ -32,13 +32,60 @@ export const findSmartPosition = (
   parent: NodeData,
   side: 'left'|'right'|'top'|'bottom'
 ): { x: number, y: number } => {
-  const dirX = side === 'left' ? -1 : (side === 'right' ? 1 : 0);
-  const dirY = side === 'top' ? -1 : (side === 'bottom' ? 1 : 0);
+  // Constants based on standard node size
+  const NODE_WIDTH = 256; 
+  const NODE_HEIGHT = 140; // Approximate height with header and minimal content
+  const GAP = 80; // The "ideal" visual gap requested (derived from the vertical comfort zone)
+
+  let targetX = parent.position.x;
+  let targetY = parent.position.y;
+
+  // 1. Calculate Base Position (Edge to Edge + Gap)
+  if (side === 'right') {
+      targetX += parent.width + GAP;
+      // Align tops slightly for better flow, or keep centered? Centered usually looks better for single branches.
+      // Keeping consistent Y for now, collision loop will shift it if needed.
+  } else if (side === 'left') {
+      targetX -= (NODE_WIDTH + GAP);
+  } else if (side === 'bottom') {
+      targetY += parent.height + GAP;
+  } else if (side === 'top') {
+      targetY -= (NODE_HEIGHT + GAP);
+  }
+
+  // 2. Collision Detection & Smart Shifting
+  // If the target spot is taken, we shift perpendicularly to create a "list" or "row" effect.
   
-  return {
-      x: parent.position.x + (dirX * 300) + (dirY === 0 ? 50 : 0),
-      y: parent.position.y + (dirY * 200) + (dirX === 0 ? 50 : 0)
-  };
+  let isOverlapping = true;
+  let attempts = 0;
+  
+  // Define shift direction based on connection side
+  // Left/Right connections -> Stack new siblings Vertically (Down)
+  // Top/Bottom connections -> Stack new siblings Horizontally (Right)
+  const shiftX = (side === 'top' || side === 'bottom') ? (NODE_WIDTH + 20) : 0;
+  const shiftY = (side === 'left' || side === 'right') ? (NODE_HEIGHT + 20) : 0;
+
+  while (isOverlapping && attempts < 50) {
+    // Check if any existing node is dangerously close to our target center
+    const hit = allNodes.some(n => {
+       // Simple AABB check with a margin factor (dividing size by 1.5 allows tight packing but prevents direct overlap)
+       const xOverlap = Math.abs(n.position.x - targetX) < (NODE_WIDTH / 1.2);
+       const yOverlap = Math.abs(n.position.y - targetY) < (NODE_HEIGHT / 1.2);
+       return xOverlap && yOverlap;
+    });
+
+    if (hit) {
+       // Occupied! Shift and try again.
+       targetX += shiftX;
+       targetY += shiftY;
+       attempts++;
+    } else {
+       // Free spot found
+       isOverlapping = false;
+    }
+  }
+
+  return { x: targetX, y: targetY };
 };
 
 /**

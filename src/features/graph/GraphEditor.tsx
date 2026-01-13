@@ -341,10 +341,8 @@ export const GraphEditor: React.FC = () => {
   }, [addNode, transform, isTourOpen, tourStepIndex, nodes.length]);
 
   const handleLofiMenuOpen = useCallback(() => {
-    if (isTourOpen && tourStepIndex === 9) {
-       setTourStepIndex(10);
-    }
-  }, [isTourOpen, tourStepIndex]);
+    // Logic removed to keep Lo-Fi step non-interactive
+  }, []);
 
   const handleUpload = useCallback((file: File) => {
     const reader = new FileReader();
@@ -383,8 +381,13 @@ export const GraphEditor: React.FC = () => {
     { targetId: 'tour-undo', title: "Undo", description: "Undo actions.", position: 'left', waitForAction: true },
     { targetId: 'tour-redo', title: "Redo", description: "Redo actions.", position: 'left', waitForAction: true },
     { targetId: 'tour-controls', title: t('tour_step4_title'), description: t('tour_step4_desc'), position: 'left', preventInteraction: true },
-    { targetId: 'tour-lofi', title: t('tour_step_lofi_title'), description: t('tour_step_lofi_desc'), position: 'left', waitForAction: true },
-    { targetId: 'lofi-content', title: t('tour_step_lofi_title'), description: t('tour_lofi_content_desc'), position: 'left' },
+    // Lo-Fi Step (Non-interactive)
+    { 
+        targetId: 'tour-lofi', 
+        title: t('tour_step_lofi_title'), 
+        description: t('tour_step_lofi_desc'), // Explains functionality
+        position: 'left'
+    },
   ], [t, language, nodes]);
 
   // --- PDF EXPORT MOCK ---
