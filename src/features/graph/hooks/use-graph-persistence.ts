@@ -69,8 +69,8 @@ export const useGraphPersistence = ({
       if (projectToLoad) {
         loadProjectIntoState(projectToLoad);
       } else {
-        // No projects exist, create default
-        createNewProject('New Mind Map', true);
+        // No projects exist, create default empty project for Tutorial Flow
+        createNewProject('My First Mind Map', true, true);
       }
       
       setIsLoaded(true);
@@ -89,7 +89,7 @@ export const useGraphPersistence = ({
   };
 
   // --- CREATE NEW PROJECT ---
-  const createNewProject = useCallback(async (customName?: string, isInitial = false) => {
+  const createNewProject = useCallback(async (customName?: string, isInitial = false, isEmpty = false) => {
     const nodeW = 256;
     const nodeH = 100;
     const newId = generateId();
@@ -118,7 +118,7 @@ export const useGraphPersistence = ({
       version: "1.0.0",
       metadata: { name: name, createdAt: Date.now(), lastModified: Date.now() },
       viewport: initialView,
-      nodes: [rootNode],
+      nodes: isEmpty ? [] : [rootNode],
       edges: [],
       mode: 'mindmap'
     };

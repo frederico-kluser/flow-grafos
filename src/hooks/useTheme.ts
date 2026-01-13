@@ -1,30 +1,38 @@
 import { useState, useEffect } from 'react';
 
+export type ThemeName = 'flowgraph' | 'light' | 'dracula' | 'monokai' | 'nord' | 'solarized' | 'gruvbox' | 'cyberpunk';
+
 export const useTheme = () => {
-  const [isDark, setIsDark] = useState(true);
+  const [currentTheme, setCurrentTheme] = useState<ThemeName>('flowgraph');
 
   useEffect(() => {
-    const stored = localStorage.getItem('theme');
-    if (!stored || stored === 'dark') {
-      setIsDark(true);
-      document.documentElement.classList.add('dark');
-    } else {
-      setIsDark(false);
-      document.documentElement.classList.remove('dark');
+    // Check local storage
+    const stored = localStorage.getItem('app_theme') as ThemeName;
+    const initial = stored || 'flowgraph';
+    setCurrentTheme(initial);
+    document.documentElement.setAttribute('data-theme', initial);
+    
+    // Legacy support: remove 'dark' class if present, rely on data-attribute
+    document.documentElement.classList.remove('dark');
+    if (initial !== 'light') {
+        // We can keep 'dark' class for some Tailwind legacy utilities if needed, 
+        // but our new CSS vars handle the colors.
+        document.documentElement.classList.add('dark'); 
     }
   }, []);
 
-  const toggleTheme = () => {
-    if (isDark) {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-      setIsDark(false);
+  const changeTheme = (theme: ThemeName) => {
+    setCurrentTheme(theme);
+    localStorage.setItem('app_theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+    
+    // Sync with Tailwind 'dark' class for legacy utilities/libraries that expect it
+    if (theme === 'light') {
+        document.documentElement.classList.remove('dark');
     } else {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-      setIsDark(true);
+        document.documentElement.classList.add('dark');
     }
   };
 
-  return { isDark, toggleTheme };
+  return { currentTheme, changeTheme };
 };

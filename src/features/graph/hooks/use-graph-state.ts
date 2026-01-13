@@ -1,3 +1,4 @@
+
 import { useState, useCallback } from 'react';
 import { NodeData, EdgeData, ConnectionDraft, FlowProject, HandleSide } from '../types';
 import { generateId } from '../../../shared/utils/id-generator';
@@ -34,8 +35,8 @@ export const useGraphState = () => {
     }
   }, [execRedo, nodes, edges]);
 
-  const pushSnapshot = useCallback(() => {
-    takeSnapshot({ nodes, edges });
+  const pushSnapshot = useCallback((manualState?: { nodes: NodeData[], edges: EdgeData[] }) => {
+    takeSnapshot(manualState || { nodes, edges });
   }, [takeSnapshot, nodes, edges]);
 
   const addNode = useCallback((node: NodeData) => {
@@ -47,8 +48,10 @@ export const useGraphState = () => {
     setNodes(updater);
   }, []);
 
-  const updateNodeData = useCallback((id: string, updates: Partial<NodeData>) => {
-    pushSnapshot();
+  const updateNodeData = useCallback((id: string, updates: Partial<NodeData>, skipHistory = false) => {
+    if (!skipHistory) {
+        pushSnapshot();
+    }
     
     setNodes((prevNodes) => {
        // Logic: If color changed, find all outgoing edges and update their color too
@@ -74,7 +77,6 @@ export const useGraphState = () => {
   }, [pushSnapshot]);
 
   const toggleEdgeCollapse = useCallback((edgeId: string) => {
-    // We don't necessarily need a snapshot for view toggles, but it feels nicer if undo works
     pushSnapshot(); 
     setEdges(prev => prev.map(e => 
       e.id === edgeId ? { ...e, collapsed: !e.collapsed } : e
@@ -84,7 +86,7 @@ export const useGraphState = () => {
   const addEdge = useCallback((
     draft: ConnectionDraft | Partial<EdgeData>, 
     targetId: string, 
-    targetIdx: number,
+    targetIdx: number, 
     targetSide?: HandleSide 
   ) => {
     const isDraft = 'sourceNodeId' in draft;
@@ -123,9 +125,12 @@ export const useGraphState = () => {
         e.targetHandle === newEdge.targetHandle
       )) return prev;
       
-      pushSnapshot();
       return [...prev, newEdge];
     });
+    
+    // Snapshot should be taken for the new edge
+    pushSnapshot();
+
   }, [pushSnapshot, nodes]);
 
   const removeNodes = useCallback((ids: string[]) => {
@@ -148,6 +153,6 @@ export const useGraphState = () => {
 
   return { 
     nodes, edges, addNode, removeNodes, updateNodes, updateNodeData, updateEdgeData, toggleEdgeCollapse,
-    addEdge, removeEdge, loadGraph, undo: performUndo, redo: performRedo, pushSnapshot: () => pushSnapshot(), canUndo, canRedo 
+    addEdge, removeEdge, loadGraph, undo: performUndo, redo: performRedo, pushSnapshot, canUndo, canRedo 
   };
 };

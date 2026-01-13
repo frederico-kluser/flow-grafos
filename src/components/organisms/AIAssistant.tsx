@@ -9,6 +9,8 @@ interface AIAssistantProps {
   isProcessing: boolean;
   onApplyOption: (option: AIPlanOption) => Promise<AIInteractiveResponse | null>;
   t: (key: any) => string;
+  isGlowing?: boolean;
+  onStopGlow?: () => void;
 }
 
 interface AttachedFile {
@@ -18,11 +20,64 @@ interface AttachedFile {
 
 const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
+// Helper to render floating particles
+const FloatingEmojis = () => {
+    const [emojis, setEmojis] = useState<{ id: number, char: string, left: number }[]>([]);
+    
+    useEffect(() => {
+        const interval = setInterval(() => {
+            const chars = ['✨', '🧠', '🚀', '💡', '🔥', '⚡'];
+            const char = chars[Math.floor(Math.random() * chars.length)];
+            const left = Math.random() * 100;
+            const id = Date.now();
+            
+            setEmojis(prev => [...prev, { id, char, left }]);
+            
+            // Clean up old ones
+            setTimeout(() => {
+                setEmojis(prev => prev.filter(e => e.id !== id));
+            }, 2000);
+        }, 400); // New emoji every 400ms
+
+        return () => clearInterval(interval);
+    }, []);
+
+    return (
+        <div className="absolute inset-0 overflow-visible pointer-events-none">
+            {emojis.map(e => (
+                <div 
+                    key={e.id}
+                    className="absolute bottom-full text-2xl animate-float-up opacity-0"
+                    style={{ 
+                        left: `${e.left}%`,
+                        animationName: 'floatUp',
+                        animationDuration: '2s',
+                        animationTimingFunction: 'ease-out'
+                    }}
+                >
+                    {e.char}
+                </div>
+            ))}
+            <style>
+                {`
+                    @keyframes floatUp {
+                        0% { transform: translateY(10px); opacity: 0; }
+                        20% { opacity: 1; }
+                        100% { transform: translateY(-80px) rotate(20deg); opacity: 0; }
+                    }
+                `}
+            </style>
+        </div>
+    );
+};
+
 export const AIAssistant: React.FC<AIAssistantProps> = ({
   onGenerate,
   isProcessing,
   onApplyOption,
-  t
+  t,
+  isGlowing,
+  onStopGlow
 }) => {
   const [prompt, setPrompt] = useState('');
   const [isListening, setIsListening] = useState(false);
@@ -122,6 +177,9 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
     if(e) e.preventDefault();
     if ((!prompt.trim() && attachedFiles.length === 0) || isProcessing) return;
     
+    // Stop glow if active
+    if (isGlowing && onStopGlow) onStopGlow();
+
     let finalPrompt = prompt;
     if (attachedFiles.length > 0) {
       const contextString = attachedFiles.map(f => `--- FILE: ${f.name} ---\n${f.content}\n--- END FILE ---`).join('\n\n');
@@ -233,11 +291,22 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
 
       <div id="tour-ai" className="absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] w-full max-w-xl px-4 pointer-events-none">
         <form onSubmit={handleSubmit} className="pointer-events-auto relative group">
-          {/* Flat styling instead of gradient */}
+          {/* POST TOUR GLOW: Flat neon styling */}
+          {isGlowing && (
+             <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 animate-pulse blur-lg opacity-70"></div>
+          )}
+          
           <div className="absolute -inset-0.5 bg-[#bd93f9] rounded-2xl opacity-75 group-hover:opacity-100 blur transition duration-500"></div>
           
-          <div className={`relative flex flex-col bg-white dark:bg-[#282a36] rounded-2xl p-1 shadow-xl transition-all duration-300 ${isDragOver ? 'ring-4 ring-[#bd93f9] scale-110 -translate-y-4 shadow-2xl bg-[#bd93f9]/10' : ''}`} onDragOver={(e) => { e.preventDefault(); }} onDrop={handleDrop}>
+          <div 
+            className={`relative flex flex-col bg-white dark:bg-[#282a36] rounded-2xl p-1 shadow-xl transition-all duration-300 ${isDragOver ? 'ring-4 ring-[#bd93f9] scale-110 -translate-y-4 shadow-2xl bg-[#bd93f9]/10' : ''} ${isGlowing ? 'ring-2 ring-white dark:ring-white scale-105 shadow-[0_0_40px_rgba(189,147,249,0.5)]' : ''}`} 
+            onDragOver={(e) => { e.preventDefault(); }} 
+            onDrop={handleDrop}
+            onClick={() => { if(isGlowing && onStopGlow) onStopGlow(); }}
+          >
             
+            {isGlowing && <FloatingEmojis />}
+
             {isDragOver && (
                 <div className="absolute inset-0 z-50 bg-[#bd93f9]/10 dark:bg-[#282a36]/95 rounded-2xl flex flex-col items-center justify-center text-[#bd93f9] animate-in fade-in duration-200 pointer-events-none backdrop-blur-sm border-2 border-dashed border-[#bd93f9]">
                     <UploadCloud size={48} className="mb-2 animate-bounce" />
@@ -259,10 +328,20 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
 
             <div className="flex items-end w-full px-2">
                 <div className="pl-2 pr-2 pb-3 text-[#bd93f9]">
-                  {isProcessing && !isModalOpen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
+                  {isProcessing && !isModalOpen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} className={isGlowing ? "animate-ping" : ""} />}
                 </div>
                 
-                <textarea ref={textareaRef} value={prompt} onChange={(e) => setPrompt(e.target.value)} disabled={isProcessing} placeholder={isListening ? t('ai_listening') : t('ai_placeholder')} rows={1} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(); }}} className="flex-1 bg-transparent border-none outline-none py-3 text-gray-800 dark:text-[#f8f8f2] placeholder-gray-400 dark:placeholder-[#6272a4] font-medium resize-none max-h-[150px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-[#44475a] min-h-[44px]" />
+                <textarea 
+                    ref={textareaRef} 
+                    value={prompt} 
+                    onChange={(e) => setPrompt(e.target.value)} 
+                    disabled={isProcessing} 
+                    placeholder={isListening ? t('ai_listening') : t('ai_placeholder')} 
+                    rows={1} 
+                    onFocus={() => { if(isGlowing && onStopGlow) onStopGlow(); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(); }}} 
+                    className="flex-1 bg-transparent border-none outline-none py-3 text-gray-800 dark:text-[#f8f8f2] placeholder-gray-400 dark:placeholder-[#6272a4] font-medium resize-none max-h-[150px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-[#44475a] min-h-[44px]" 
+                />
                 
                 <div className="flex items-center pb-1.5 pl-1 gap-1">
                     <button type="button" onClick={toggleListening} className={`p-2 rounded-xl transition-all ${isListening ? 'bg-[#ff5555] text-white animate-pulse' : 'text-gray-400 hover:text-gray-600 dark:hover:text-[#f8f8f2]'}`}>

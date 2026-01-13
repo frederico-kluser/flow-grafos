@@ -6,7 +6,9 @@ import { GraphEditor } from './features/graph/GraphEditor';
  */
 function App() {
   return (
-    <div className="w-full h-screen bg-[#f8f8f2] dark:bg-[#282a36]">
+    // bg-canvas uses var(--bg-canvas) defined in index.html
+    // text-primary uses var(--text-primary)
+    <div className="w-full h-screen bg-canvas text-primary transition-colors duration-300">
       <GraphEditor />
     </div>
   );

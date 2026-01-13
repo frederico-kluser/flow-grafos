@@ -1,3 +1,4 @@
+
 import React, { memo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -33,7 +34,8 @@ export const GraphNode = memo(({
 }: GraphNodeProps) => {
   
   const { updateNodeData } = useGraphState();
-  const nodeRef = useNodeResize(node.id, (id, data) => { updateNodeData(id, data); });
+  // Pass skipHistory=true (3rd arg) to prevent auto-layout/resize from clearing Redo history
+  const nodeRef = useNodeResize(node.id, (id, data) => { updateNodeData(id, data, true); });
   
   // Local hover state for description visibility
   const [isHovered, setIsHovered] = useState(false);
@@ -79,6 +81,7 @@ export const GraphNode = memo(({
 
   return (
     <div
+      id={`node-${node.id}`}
       ref={nodeRef} className={containerClasses}
       style={{
         transform: `translate(${node.position.x}px, ${node.position.y}px)`,

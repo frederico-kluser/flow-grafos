@@ -1,22 +1,14 @@
 import React, { useState } from 'react';
-import { Settings, Play, AlertCircle, Undo2, Redo2, Plus, Minus, Maximize, Layout } from 'lucide-react';
+import { Settings, Undo2, Redo2, Plus, Minus, Maximize, Layout, FileDown } from 'lucide-react';
 import { SettingsPanel } from './SettingsPanel';
 import { Language } from '../../i18n/locales';
-
-interface ValidationError {
-  id: string;
-  message: string;
-}
+import { ThemeName } from '../../hooks/useTheme';
 
 interface GraphControlsProps {
-  isDark: boolean;
-  toggleTheme: () => void;
+  currentTheme: ThemeName;
+  changeTheme: (theme: ThemeName) => void;
   showLofi: boolean;
   toggleLofi: () => void;
-  isSimulating: boolean;
-  canRunSimulation: boolean;
-  toggleSimulation: () => void;
-  validationErrors: ValidationError[];
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -25,7 +17,7 @@ interface GraphControlsProps {
   onZoomOut: () => void;
   onResetView: () => void;
   onAutoLayout: () => void; 
-  getNodeLabel: (id: string) => string;
+  onExportPDF: () => void; // New prop for PDF
   onUpload: (file: File) => void;
   onDownload: () => void;
   currentBgColor: string | null | undefined;
@@ -38,51 +30,48 @@ interface GraphControlsProps {
 }
 
 export const GraphControls: React.FC<GraphControlsProps> = ({
-  isDark, toggleTheme, showLofi, toggleLofi, isSimulating, canRunSimulation, toggleSimulation, validationErrors,
-  canUndo, canRedo, onUndo, onRedo, onZoomIn, onZoomOut, onResetView, onAutoLayout, getNodeLabel,
+  currentTheme, changeTheme, showLofi, toggleLofi,
+  canUndo, canRedo, onUndo, onRedo, onZoomIn, onZoomOut, onResetView, onAutoLayout, onExportPDF,
   onUpload, onDownload, currentBgColor, onBgColorChange,
   currentLanguage, onLanguageChange, t
 }) => {
   const [showSettings, setShowSettings] = useState(false);
-  const playButtonTooltip = canRunSimulation ? "Simulate Run" : "Cannot run:\n" + validationErrors.map(e => `- ${getNodeLabel(e.id)}: ${e.message}`).join('\n');
 
-  // Dracula Colors
-  const activeColor = "text-[#bd93f9]"; // Purple
-  const hoverColor = "hover:bg-gray-50 dark:hover:bg-[#44475a]";
-  const textColor = "text-gray-600 dark:text-[#f8f8f2]";
+  // Semantic Colors
+  const activeColor = "text-accent"; 
+  const hoverColor = "hover:bg-surface-hover";
+  const textColor = "text-secondary";
 
   return (
     <>
       {showSettings && (
           <SettingsPanel
-            isDark={isDark} toggleTheme={toggleTheme} 
+            currentTheme={currentTheme} changeTheme={changeTheme}
             showLofi={showLofi} toggleLofi={toggleLofi}
             onUpload={onUpload} onDownload={onDownload}
             currentBgColor={currentBgColor} onBgColorChange={onBgColorChange} onClose={() => setShowSettings(false)}
             currentLanguage={currentLanguage} onLanguageChange={onLanguageChange} t={t}
           />
       )}
-      <div className="absolute bottom-6 right-6 flex flex-col items-end gap-2 pointer-events-none z-50">
-        <div id="tour-controls" className="flex flex-col gap-2 bg-white dark:bg-[#282a36] rounded-lg shadow-lg border border-gray-100 dark:border-[#44475a] p-1 pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="absolute bottom-6 right-6 flex flex-col items-end gap-2 pointer-events-none z-50 no-print graph-controls">
+        <div id="tour-controls" className="flex flex-col gap-2 bg-surface rounded-lg shadow-lg border border-border p-1 pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
           
-          <button className={`p-2 rounded transition-colors ${showSettings ? `bg-gray-100 dark:bg-[#44475a] ${activeColor}` : `${textColor} ${hoverColor}`}`} onClick={() => setShowSettings(true)} title="Settings & Theme"><Settings size={20} /></button>
+          <button className={`p-2 rounded transition-colors ${showSettings ? `bg-surface-hover ${activeColor}` : `${textColor} ${hoverColor}`}`} onClick={() => setShowSettings(true)} title="Settings & Theme"><Settings size={20} /></button>
           
-          <div className="h-px bg-gray-100 dark:bg-[#44475a] mx-2 my-1" />
+          <div className="h-px bg-border mx-2 my-1" />
           
           {/* Auto Layout Button */}
-          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onAutoLayout} title="Auto-Route PCB Layout"><Layout size={20} /></button>
+          <button id="tour-auto-layout" className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onAutoLayout} title="Auto-Route Layout"><Layout size={20} /></button>
           
-          <div className="h-px bg-gray-100 dark:bg-[#44475a] mx-2 my-1" />
+          {/* PDF Export Button */}
+          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onExportPDF} title="Export to PDF (Zoom to Fit)"><FileDown size={20} /></button>
+
+          <div className="h-px bg-border mx-2 my-1" />
           
-          <button className={`p-2 rounded transition-all duration-300 relative ${isSimulating ? 'text-[#50fa7b] bg-[#50fa7b]/10' : !canRunSimulation ? 'text-gray-400 bg-gray-100 dark:bg-[#44475a]/50 opacity-50 cursor-not-allowed' : `${textColor} ${hoverColor}`}`} onClick={toggleSimulation} disabled={!canRunSimulation} title={playButtonTooltip}>
-            {canRunSimulation ? (<Play size={20} className={isSimulating ? "fill-current" : ""} />) : (<AlertCircle size={20} className="text-[#ff5555]" />)}
-          </button>
-          <div className="h-px bg-gray-100 dark:bg-[#44475a] mx-2 my-1" />
+          <button id="tour-undo" className={`p-2 ${hoverColor} ${textColor} rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed`} onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={20} /></button>
+          <button id="tour-redo" className={`p-2 ${hoverColor} ${textColor} rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed`} onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Y)"><Redo2 size={20} /></button>
           
-          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed`} onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={20} /></button>
-          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed`} onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Y)"><Redo2 size={20} /></button>
-          
-          <div className="h-px bg-gray-100 dark:bg-[#44475a] mx-2 my-1" />
+          <div className="h-px bg-border mx-2 my-1" />
           
           <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onZoomIn}><Plus size={20} /></button>
           <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onZoomOut}><Minus size={20} /></button>

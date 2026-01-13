@@ -1,3 +1,4 @@
+
 import { LucideIcon } from 'lucide-react';
 import { Position, ViewportTransform } from '../../shared/types/common';
 
@@ -84,6 +85,13 @@ export interface ConnectionDraft {
   sourceSide: HandleSide;
   currentPosition: Position;
   startType: HandleType; 
+}
+
+export interface SelectionBox {
+  startX: number;
+  startY: number;
+  currentX: number;
+  currentY: number;
 }
 
 export interface FlowProject {
