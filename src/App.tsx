@@ -6,7 +6,7 @@ import { GraphEditor } from './features/graph/GraphEditor';
  */
 function App() {
   return (
-    <div className="w-full h-screen bg-gray-50 dark:bg-gray-950">
+    <div className="w-full h-screen bg-[#f8f8f2] dark:bg-[#282a36]">
       <GraphEditor />
     </div>
   );

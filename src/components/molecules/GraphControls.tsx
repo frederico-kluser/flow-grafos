@@ -46,6 +46,11 @@ export const GraphControls: React.FC<GraphControlsProps> = ({
   const [showSettings, setShowSettings] = useState(false);
   const playButtonTooltip = canRunSimulation ? "Simulate Run" : "Cannot run:\n" + validationErrors.map(e => `- ${getNodeLabel(e.id)}: ${e.message}`).join('\n');
 
+  // Dracula Colors
+  const activeColor = "text-[#bd93f9]"; // Purple
+  const hoverColor = "hover:bg-gray-50 dark:hover:bg-[#44475a]";
+  const textColor = "text-gray-600 dark:text-[#f8f8f2]";
+
   return (
     <>
       {showSettings && (
@@ -58,26 +63,30 @@ export const GraphControls: React.FC<GraphControlsProps> = ({
           />
       )}
       <div className="absolute bottom-6 right-6 flex flex-col items-end gap-2 pointer-events-none z-50">
-        <div id="tour-controls" className="flex flex-col gap-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-100 dark:border-gray-700 p-1 pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
-          <button className={`p-2 rounded transition-colors ${showSettings ? 'bg-gray-100 dark:bg-gray-700 text-blue-500' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`} onClick={() => setShowSettings(true)} title="Settings & Theme"><Settings size={20} /></button>
+        <div id="tour-controls" className="flex flex-col gap-2 bg-white dark:bg-[#282a36] rounded-lg shadow-lg border border-gray-100 dark:border-[#44475a] p-1 pointer-events-auto" onMouseDown={(e) => e.stopPropagation()}>
           
-          <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
+          <button className={`p-2 rounded transition-colors ${showSettings ? `bg-gray-100 dark:bg-[#44475a] ${activeColor}` : `${textColor} ${hoverColor}`}`} onClick={() => setShowSettings(true)} title="Settings & Theme"><Settings size={20} /></button>
+          
+          <div className="h-px bg-gray-100 dark:bg-[#44475a] mx-2 my-1" />
           
           {/* Auto Layout Button */}
-          <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors" onClick={onAutoLayout} title="Auto-Route PCB Layout"><Layout size={20} /></button>
+          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onAutoLayout} title="Auto-Route PCB Layout"><Layout size={20} /></button>
           
-          <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
+          <div className="h-px bg-gray-100 dark:bg-[#44475a] mx-2 my-1" />
           
-          <button className={`p-2 rounded transition-all duration-300 relative ${isSimulating ? 'text-green-500 bg-green-50 dark:bg-green-900/20' : !canRunSimulation ? 'text-gray-400 bg-gray-100 dark:bg-gray-800 opacity-50 cursor-not-allowed' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`} onClick={toggleSimulation} disabled={!canRunSimulation} title={playButtonTooltip}>
-            {canRunSimulation ? (<Play size={20} className={isSimulating ? "fill-current" : ""} />) : (<AlertCircle size={20} className="text-red-400" />)}
+          <button className={`p-2 rounded transition-all duration-300 relative ${isSimulating ? 'text-[#50fa7b] bg-[#50fa7b]/10' : !canRunSimulation ? 'text-gray-400 bg-gray-100 dark:bg-[#44475a]/50 opacity-50 cursor-not-allowed' : `${textColor} ${hoverColor}`}`} onClick={toggleSimulation} disabled={!canRunSimulation} title={playButtonTooltip}>
+            {canRunSimulation ? (<Play size={20} className={isSimulating ? "fill-current" : ""} />) : (<AlertCircle size={20} className="text-[#ff5555]" />)}
           </button>
-          <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
-          <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={20} /></button>
-          <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Y)"><Redo2 size={20} /></button>
-          <div className="h-px bg-gray-100 dark:bg-gray-700 mx-2 my-1" />
-          <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors" onClick={onZoomIn}><Plus size={20} /></button>
-          <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors" onClick={onZoomOut}><Minus size={20} /></button>
-          <button className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded transition-colors" onClick={onResetView}><Maximize size={20} /></button>
+          <div className="h-px bg-gray-100 dark:bg-[#44475a] mx-2 my-1" />
+          
+          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed`} onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={20} /></button>
+          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed`} onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl+Y)"><Redo2 size={20} /></button>
+          
+          <div className="h-px bg-gray-100 dark:bg-[#44475a] mx-2 my-1" />
+          
+          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onZoomIn}><Plus size={20} /></button>
+          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onZoomOut}><Minus size={20} /></button>
+          <button className={`p-2 ${hoverColor} ${textColor} rounded transition-colors`} onClick={onResetView}><Maximize size={20} /></button>
         </div>
       </div>
     </>

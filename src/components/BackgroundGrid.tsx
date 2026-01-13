@@ -28,14 +28,18 @@ export const BackgroundGrid: React.FC<BackgroundGridProps> = ({ transform, isDar
     } : { r: 0, g: 0, b: 0 };
   };
 
-  const defaultBgHex = isDark ? '#0f172a' : '#f0f9ff'; // Slate-900 vs Sky-50
+  // Dracula Background: #282a36
+  // Light Mode Background: #f8f8f2 (Dracula Foreground/Off-white)
+  const defaultBgHex = isDark ? '#282a36' : '#f8f8f2'; 
+  
   const colorHex = customColor || defaultBgHex;
   const rgb = hexToRgb(colorHex);
   
   // Construct RGBA
   const rgbaBg = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${bgOpacity})`;
   
-  const dotColor = isDark ? '#334155' : '#cbd5e1'; // Slate-700
+  // Dracula Comment for dots (#6272a4) vs Slate-300
+  const dotColor = isDark ? '#6272a4' : '#cbd5e1'; 
 
   return (
     <div

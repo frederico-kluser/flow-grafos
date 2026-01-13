@@ -20,23 +20,21 @@ export const getContrastColor = (hexColor: string): 'black' | 'white' => {
 
 /**
  * A curated palette of vibrant colors for the editor.
+ * Updated to match Dracula Theme (Zeno Rocha).
  */
 export const COLOR_PALETTE = [
-  '#64748B', // Slate (Default)
-  '#EF4444', // Red
-  '#F97316', // Orange
-  '#F59E0B', // Amber
-  '#84CC16', // Lime
-  '#22C55E', // Green
-  '#10B981', // Emerald
-  '#14B8A6', // Teal
-  '#06B6D4', // Cyan
-  '#0EA5E9', // Sky
-  '#3B82F6', // Blue
-  '#6366F1', // Indigo
-  '#8B5CF6', // Violet
-  '#A855F7', // Purple
-  '#D946EF', // Fuchsia
-  '#EC4899', // Pink
-  '#F43F5E', // Rose
+  '#bd93f9', // Purple (Primary)
+  '#ff79c6', // Pink
+  '#8be9fd', // Cyan
+  '#50fa7b', // Green
+  '#ffb86c', // Orange
+  '#ff5555', // Red
+  '#f1fa8c', // Yellow
+  '#6272a4', // Comment (Blueish Gray)
+  '#44475a', // Current Line (Dark Gray)
+  '#282a36', // Background (Very Dark)
+  '#06B6D4', // Legacy Cyan
+  '#3B82F6', // Legacy Blue
+  '#D946EF', // Legacy Fuchsia
+  '#EC4899', // Legacy Pink
 ];

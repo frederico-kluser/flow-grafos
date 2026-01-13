@@ -37,7 +37,7 @@ import { AIAssistant } from '../../components/organisms/AIAssistant';
 import { OnboardingTour, TourStep } from '../../components/organisms/OnboardingTour';
 import { ProjectManager } from '../../components/molecules/ProjectManager';
 import { ProjectNameModal } from '../../components/organisms/ProjectNameModal';
-import { LofiMenu } from '../../components/molecules/LofiMenu';
+import { LofiMenu, LofiSettings } from '../../components/molecules/LofiMenu';
 import { BackgroundVideo } from '../../components/atoms/BackgroundVideo';
 
 // AI Integration
@@ -73,9 +73,12 @@ export const GraphEditor: React.FC = () => {
 
   // --- LO-FI MODE STATE ---
   const [showLofi, setShowLofi] = useState(true);
-  const [lofiSettings, setLofiSettings] = useState({
+  const [lofiSettings, setLofiSettings] = useState<LofiSettings>({
+    sourceType: 'youtube',
     url: 'https://www.youtube.com/watch?v=CBSlu_VMS9U', // Lofi Girl Radio
     videoId: 'CBSlu_VMS9U',
+    localUrl: null,
+    localFileName: null,
     volume: 50, // Default 50%
     opacity: 50, // Default 50%
     isActive: false
@@ -320,10 +323,10 @@ export const GraphEditor: React.FC = () => {
   }, [interact, transform, createConnectedNode, pushSnapshot]);
 
 
-  if (!isLoaded) return <div className="w-full h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 text-gray-400">Loading Workspace...</div>;
+  if (!isLoaded) return <div className="w-full h-screen flex items-center justify-center bg-[#f8f8f2] dark:bg-[#282a36] text-gray-400">Loading Workspace...</div>;
 
   return (
-    <div ref={containerRef} className="relative w-full h-screen overflow-hidden bg-gray-50 dark:bg-gray-950 outline-none touch-none"
+    <div ref={containerRef} className="relative w-full h-screen overflow-hidden bg-[#f8f8f2] dark:bg-[#282a36] outline-none touch-none"
       onWheel={(e) => { e.preventDefault(); if (e.ctrlKey) pan(-e.deltaX, -e.deltaY); else zoom(-e.deltaY * 0.001, {x:e.clientX,y:e.clientY}); }}
       onMouseDown={interact.handleMouseDown} onMouseMove={interact.handleMouseMove} onMouseUp={handleCanvasMouseUp}
       onTouchStart={interact.handleTouchStart} onTouchMove={interact.handleTouchMove} onTouchEnd={interact.handleTouchEnd}
@@ -332,7 +335,9 @@ export const GraphEditor: React.FC = () => {
       {/* Background Layer: Video (z-0) then Grid with Transparency */}
       {showLofi && (
         <BackgroundVideo 
-            videoId={lofiSettings.videoId} 
+            sourceType={lofiSettings.sourceType}
+            videoId={lofiSettings.videoId}
+            localUrl={lofiSettings.localUrl}
             volume={lofiSettings.volume} 
             isPlaying={lofiSettings.isActive} 
         />
