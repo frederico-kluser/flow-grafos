@@ -45,6 +45,13 @@ const EXPERT_KNOWLEDGE = `
 4. **Structural Architectures**:
    - **Radial (Buzan)**: Best for NEW maps. Central Root + 3-5 distinct Primary Branches.
    - **Hierarchical (Novak)**: Best for DEEPENING a specific topic.
+
+5. **Rich Text Protocol**: 
+   - The 'description' field renders **Markdown**.
+   - ALWAYS use **bold** for keywords.
+   - Use \`code style\` for technical terms or numbers.
+   - Use lists (- or 1.) for enumeration.
+   - Use > Blockquotes for definitions.
 `;
 
 const JSON_INTERFACE = `
@@ -58,7 +65,7 @@ interface MindMapResponse {
     nodes: Array<{
       id: string; // Use existing if attaching, or NEW unique string
       label: string;
-      description: string; // Markdown supported
+      description: string; // RICH MARKDOWN REQUIRED (Bold keywords, lists, etc)
       color: string; // Hex code
       shape: 'standard' | 'pill' | 'square' | 'soft' | 'message' | 'window' | 'leaf_r' | 'leaf_l' | 'tech' | 'bracket';
       imagePrompt?: string; // Optional: Describe physical object for image generation
@@ -82,17 +89,23 @@ export const constructDescriptionPrompt = (
   language: string = 'en'
 ): string => {
   return `
-    You are an Expert Technical Writer.
+    You are an Expert Technical Writer creating content for a Rich-Text Card UI.
     
-    **TASK**: Write a concise, markdown-formatted description for a Mind Map node labeled: "${nodeLabel}".
+    **TASK**: Write a concise, Markdown-formatted description for a Mind Map node labeled: "${nodeLabel}".
     **CONTEXT**: ${context}
     **LANGUAGE**: Write strictly in ${language.toUpperCase()}.
     
-    **REQUIREMENTS**:
-    - Use bullet points.
-    - Keep it under 80 words.
-    - Focus on definition, key characteristics, or actionable steps related to the label.
-    - Return ONLY the markdown string. No JSON.
+    **VISUAL FORMATTING RULES**:
+    1. **Keywords**: Highlights key concepts using **bold text**.
+    2. **Structure**: Use bullet points (-) for readability.
+    3. **Technical**: Use \`inline code\` for shortcuts, formulas, or technical terms.
+    4. **Emphasis**: Use > Blockquotes for summaries or definitions.
+    5. **Headers**: You may use ### Headers for sections if needed.
+    
+    **CONSTRAINT**: 
+    - Keep it under 100 words. 
+    - Make it visually scannable.
+    - Return ONLY the raw markdown string. No JSON.
   `;
 };
 
@@ -126,6 +139,7 @@ export const constructMindMapPrompt = (
     ${JSON_INTERFACE}
     
     **CRITICAL**: 
+    - **Descriptions MUST use Markdown**: Bold important words, use lists, and code blocks where appropriate.
     - Generate NEW unique IDs (e.g. 'n_${Date.now()}_1') for new nodes.
     - Connect every new node.
     - RETURN ONLY JSON. NO CONVERSATIONAL TEXT.

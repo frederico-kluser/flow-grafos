@@ -11,6 +11,8 @@ interface ValidationError {
 interface GraphControlsProps {
   isDark: boolean;
   toggleTheme: () => void;
+  showLofi: boolean;
+  toggleLofi: () => void;
   isSimulating: boolean;
   canRunSimulation: boolean;
   toggleSimulation: () => void;
@@ -36,7 +38,7 @@ interface GraphControlsProps {
 }
 
 export const GraphControls: React.FC<GraphControlsProps> = ({
-  isDark, toggleTheme, isSimulating, canRunSimulation, toggleSimulation, validationErrors,
+  isDark, toggleTheme, showLofi, toggleLofi, isSimulating, canRunSimulation, toggleSimulation, validationErrors,
   canUndo, canRedo, onUndo, onRedo, onZoomIn, onZoomOut, onResetView, onAutoLayout, getNodeLabel,
   onUpload, onDownload, currentBgColor, onBgColorChange,
   currentLanguage, onLanguageChange, t
@@ -48,7 +50,9 @@ export const GraphControls: React.FC<GraphControlsProps> = ({
     <>
       {showSettings && (
           <SettingsPanel
-            isDark={isDark} toggleTheme={toggleTheme} onUpload={onUpload} onDownload={onDownload}
+            isDark={isDark} toggleTheme={toggleTheme} 
+            showLofi={showLofi} toggleLofi={toggleLofi}
+            onUpload={onUpload} onDownload={onDownload}
             currentBgColor={currentBgColor} onBgColorChange={onBgColorChange} onClose={() => setShowSettings(false)}
             currentLanguage={currentLanguage} onLanguageChange={onLanguageChange} t={t}
           />

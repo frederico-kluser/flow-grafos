@@ -1,81 +1,99 @@
-# FlowGraph Editor
+# 🧠 FlowGraph Editor
 
-A high-performance, node-based graph editor inspired by MindMeister and n8n. Built with React 19, TypeScript, and TailwindCSS.
+**The Infinite Workspace for Free Thinking.**  
+*Open Source. Ad-Free. Private. Forever.*
 
-![FlowGraph Screenshot](https://via.placeholder.com/800x400?text=FlowGraph+Preview)
+![FlowGraph Preview](https://via.placeholder.com/800x400?text=FlowGraph+Editor+Preview)
 
-## ✨ Features
+## 🌟 The Mission: Democratizing Thought
 
-- **🎨 Infinite Canvas**: Smooth pan and zoom with a dot-grid background.
-- **🔗 Smart Connections**: 
-  - Cubic bezier curves.
-  - **Bidirectional Linking**: Drag from Output to Input OR Input to Output.
-  - **Auto-Snap**: Drop a line on a node body to auto-connect.
-- **🛡️ Validation System**: 
-  - Automatically detects disconnected nodes.
-  - Prevents simulation if logic is broken.
-  - Visual error badges with tooltips.
-- **▶️ Simulation Mode**: Mock execution flow with visual status indicators (Running, Success).
-- **🏗 Atomic Design**: Structured into Atoms, Molecules, and Organisms for maintainability.
-- **🌗 Dark/Light Mode**: Fully supported theming.
-- **⌨️ Keyboard Shortcuts**: Undo/Redo (Ctrl+Z/Y), Delete, Save (Ctrl+S).
+Professional mind mapping and diagramming tools are often locked behind expensive monthly subscriptions, feature gates, or cluttered with intrusive advertisements. We believe that **organizing your thoughts shouldn't have a price tag.**
 
-## 📂 Architecture & Atomic Design
+**FlowGraph** is a manifesto for accessible knowledge tools. It creates a professional-grade, infinite canvas environment that runs entirely in your browser, for free, without tracking you.
 
-The project structure enforces separation of concerns:
+### Why FlowGraph?
 
-- **`components/`**
-  - **`atoms/`**: Smallest units (`Handle`, `Badge`).
-  - **`molecules/`**: Composition of atoms (`GraphControls`, `GraphToolbar`, `Edge`, `NodeHeader`).
-  - **`organisms/`**: Complex logic units (`GraphNode`, `ContextMenu`).
-  - **`templates/`**: Page layouts (`GraphEditor`).
-- **`hooks/`**: Business logic.
-  - `useGraphState.ts`: History (Undo/Redo) and CRUD operations.
-  - `useGraphValidation.ts`: Logic for checking graph integrity.
-  - `useViewport.ts`: Pan/Zoom math.
-- **`config/`**:
-  - `blocks.ts`: The **Registry** of all available block types using the Builder pattern.
+*   **🚫 No Ads, No Trackers:** Your focus is sacred. We don't sell your data or distract you with banners.
+*   **💸 100% Free & Open Source:** Built by the community, for the community. No "Pro Plans". You get all features unlocked from day one.
+*   **🔒 Privacy First:** Your maps are saved locally in your browser (IndexedDB) or as JSON files on your disk. We don't have servers reading your ideas.
+*   **🌍 Accessible:** Available in English, Portuguese, and Spanish.
+
+---
+
+## ✨ Power Features
+
+### 🎨 The Infinite Canvas
+A smooth, high-performance vector workspace that grows with your ideas.
+*   **Drag & Drop:** Attach Markdown (`.md`) or Text (`.txt`) files directly to nodes to add context.
+*   **Smart Snapping:** Auto-alignment keeps your maps clean and organized.
+*   **Customization:** Edit shapes, colors, icons, and text styles to fit your mental model.
+
+### 🤖 AI Architect (Scientific Mind Mapping)
+We don't just generate text; we build structure based on **Cognitive Science**.
+*   **Dual Coding & Gestalt:** The AI structures maps using color coding and spatial grouping to improve memory retention.
+*   **Manual Bridge:** Don't have an API Key? No problem. FlowGraph generates the prompt for you to use in ChatGPT, Claude, or DeepSeek, and imports the result automatically. **Democratizing AI access.**
+
+### 🎵 Lo-Fi Focus Mode
+Deep work requires the right environment.
+*   **Integrated Player:** Built-in YouTube player optimized for Lo-Fi streams (default: Lofi Girl).
+*   **Ambience Control:** Adjust volume and video opacity directly from the canvas to create your perfect "Flow State".
+
+### 🛠️ Professional Toolset
+*   **Visual Validation:** Instantly see disconnected nodes or logic errors.
+*   **Presentation Mode:** Hide the UI for clean screenshots or presentations.
+*   **Checklists:** Turn nodes into actionable task lists.
+*   **History:** Robust Undo/Redo system.
+
+---
 
 ## 🚀 Getting Started
 
-### Prerequisites
+You can run FlowGraph locally in minutes.
 
-- Node.js (v18+)
-- npm or yarn
+### Prerequisites
+*   Node.js (v18 or higher)
+*   npm or yarn
 
 ### Installation
 
 ```bash
+# 1. Clone the repository
+git clone https://github.com/your-username/flowgraph-editor.git
+
+# 2. Enter the directory
+cd flowgraph-editor
+
+# 3. Install dependencies
 npm install
+
+# 4. Start the development server
 npm start
 ```
 
-## 📖 Usage Guide
+## 📖 How to Use
 
-1. **Add Node**: Right-click anywhere on the canvas.
-2. **Move Node**: Click and drag a node header.
-3. **Connect**: 
-   - Click an **Output (Right)** handle and drag to an **Input (Left)**.
-   - OR Click an **Input (Left)** handle and drag backward to an **Output (Right)**.
-4. **Validation**: If a node has inputs but no connection, a red dot appears. Hover over the dot or the Play button to see the error.
-5. **Simulation**: Click the Play button (bottom right) to animate the flow. (Disabled if validation fails).
-6. **Edit**: Double-click a node to change its name or type.
+1.  **Create:** Double-click anywhere to create a node. Right-click for the context menu.
+2.  **Connect:** Drag from the handles (dots) on the sides of a node to connect it to another.
+    *   *Pro Tip:* Dragging to an empty space automatically creates a new linked topic.
+3.  **Focus:** Click the 🎧 headphones icon to toggle Lo-Fi Mode.
+4.  **AI:** Use the sparkly input bar at the bottom to ask for a structure (e.g., "Plan a marketing strategy for a coffee shop").
+5.  **Save:** Click the folder icon to manage your projects. Download `.json` backups to keep your data safe forever.
 
-## 🛠 Extending
+---
 
-### Adding a New Block Type
+## 🤝 Contributing
 
-1. Open `config/blocks.ts`.
-2. Use the `BlockBuilder` to define the schema:
-
-```typescript
-const newBlock = new BlockBuilder('my_block', 'My New Block')
-  .setGroup('Custom', '#FF0000', StarIcon)
-  .setInputs(2)
-  .setOutputs(1)
-  .build();
-```
+This project belongs to everyone. We welcome contributions of all kinds:
+*   🐛 **Bug Reports:** Found a glitch? Let us know.
+*   💡 **Feature Ideas:** What would make your thinking process better?
+*   💻 **Code:** Pull requests are highly encouraged!
 
 ## 📄 License
 
-MIT
+Distributed under the **MIT License**. See `LICENSE` for more information.
+
+---
+
+<p align="center">
+  Built with ❤️ using <strong>React 19</strong>, <strong>TypeScript</strong>, and <strong>TailwindCSS</strong>.
+</p>

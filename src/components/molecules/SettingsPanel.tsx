@@ -1,10 +1,12 @@
 import React, { useRef } from 'react';
-import { Upload, Download, Moon, Sun, RefreshCcw, X, Globe } from 'lucide-react';
+import { Upload, Download, Moon, Sun, RefreshCcw, X, Globe, Headphones, Music, Heart } from 'lucide-react';
 import { Language } from '../../i18n/locales';
 
 interface SettingsPanelProps {
   isDark: boolean;
   toggleTheme: () => void;
+  showLofi: boolean;
+  toggleLofi: () => void;
   onUpload: (file: File) => void;
   onDownload: () => void;
   currentBgColor: string | null | undefined;
@@ -25,7 +27,7 @@ const COLOR_PRESETS = [
 ];
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
-  isDark, toggleTheme, onUpload, onDownload, currentBgColor, onBgColorChange, onClose,
+  isDark, toggleTheme, showLofi, toggleLofi, onUpload, onDownload, currentBgColor, onBgColorChange, onClose,
   currentLanguage, onLanguageChange, t
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -44,7 +46,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">{t('settings_title')}</h3>
           <button onClick={onClose} className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"><X size={20} /></button>
         </div>
-        <div className="p-6 space-y-6">
+        <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 dark:scrollbar-thumb-gray-700">
           <div className="space-y-4">
             <h4 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">{t('settings_appearance')}</h4>
             
@@ -55,6 +57,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <div className="text-left"><span className="block text-sm font-semibold text-gray-700 dark:text-gray-200">{isDark ? t('settings_dark') : t('settings_light')}</span></div>
               </div>
               <div className={`w-10 h-6 rounded-full relative transition-colors ${isDark ? 'bg-blue-600' : 'bg-gray-300'}`}><div className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${isDark ? 'translate-x-4' : 'translate-x-0'}`} /></div>
+            </button>
+
+            {/* Lo-Fi Mode Toggle */}
+            <button onClick={toggleLofi} className="w-full flex items-center justify-between p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all group">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-white dark:bg-gray-800 shadow-sm text-gray-600 dark:text-gray-300 group-hover:text-indigo-500 transition-colors">
+                    {showLofi ? <Headphones size={18} /> : <Music size={18} />}
+                </div>
+                <div className="text-left">
+                    <span className="block text-sm font-semibold text-gray-700 dark:text-gray-200">{t('lofi_title')}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">Background Video & Audio</span>
+                </div>
+              </div>
+              <div className={`w-10 h-6 rounded-full relative transition-colors ${showLofi ? 'bg-indigo-600' : 'bg-gray-300'}`}>
+                  <div className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${showLofi ? 'translate-x-4' : 'translate-x-0'}`} />
+              </div>
             </button>
 
             {/* Language Selector */}
@@ -95,7 +113,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               </div>
             </div>
           </div>
+          
           <div className="h-px bg-gray-100 dark:bg-gray-700" />
+          
           <div className="space-y-4">
             <h4 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">{t('settings_project')}</h4>
             <div className="grid grid-cols-2 gap-3">
@@ -110,6 +130,23 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               </button>
             </div>
           </div>
+
+          <div className="h-px bg-gray-100 dark:bg-gray-700" />
+
+          {/* Donation / Support Section */}
+          <div className="space-y-4">
+             <h4 className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">{t('settings_support')}</h4>
+             <a 
+               href="https://www.paypal.com/donate/?business=38FUTZRLYFZA2&no_recurring=0&item_name=Code+runs+on+logic%2C+I+run+on+coffee.+Fuel+the+next+update%21+%E2%98%95&currency_code=USD"
+               target="_blank" 
+               rel="noopener noreferrer"
+               className="w-full flex items-center justify-center gap-3 p-4 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white shadow-lg shadow-pink-500/20 transition-all transform hover:scale-[1.02] active:scale-95"
+             >
+                <Heart size={20} className="fill-white" />
+                <span className="font-bold">{t('settings_donate')}</span>
+             </a>
+          </div>
+
         </div>
       </div>
     </div>

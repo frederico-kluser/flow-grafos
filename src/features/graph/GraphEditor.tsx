@@ -1,5 +1,5 @@
 import React, { useRef, useState, useCallback, useMemo, useEffect } from 'react';
-import { Save, Network, CircleHelp, Globe } from 'lucide-react';
+import { CircleHelp, Globe } from 'lucide-react';
 
 // Hooks & Logic
 import { useGraphState } from './hooks/use-graph-state';
@@ -37,6 +37,8 @@ import { AIAssistant } from '../../components/organisms/AIAssistant';
 import { OnboardingTour, TourStep } from '../../components/organisms/OnboardingTour';
 import { ProjectManager } from '../../components/molecules/ProjectManager';
 import { ProjectNameModal } from '../../components/organisms/ProjectNameModal';
+import { LofiMenu } from '../../components/molecules/LofiMenu';
+import { BackgroundVideo } from '../../components/atoms/BackgroundVideo';
 
 // AI Integration
 import { generateMindMapStructure, AIInteractiveResponse, AIPlanOption } from '../ai/gemini';
@@ -68,6 +70,16 @@ export const GraphEditor: React.FC = () => {
   
   // Project Naming State
   const [nameModal, setNameModal] = useState<{ isOpen: boolean, type: 'create'|'rename'|'tutorial' }>({ isOpen: false, type: 'create' });
+
+  // --- LO-FI MODE STATE ---
+  const [showLofi, setShowLofi] = useState(true);
+  const [lofiSettings, setLofiSettings] = useState({
+    url: 'https://www.youtube.com/watch?v=CBSlu_VMS9U', // Lofi Girl Radio
+    videoId: 'CBSlu_VMS9U',
+    volume: 50, // Default 50%
+    opacity: 50, // Default 50%
+    isActive: false
+  });
 
   // References for async operations (AI)
   const nodesRef = useRef(nodes);
@@ -168,6 +180,7 @@ export const GraphEditor: React.FC = () => {
     { targetId: 'root', title: t('tour_step2_title'), description: t('tour_step2_desc') },
     { targetId: 'tour-ai', title: t('tour_step3_title'), description: t('tour_step3_desc'), position: 'top' },
     { targetId: 'tour-controls', title: t('tour_step4_title'), description: t('tour_step4_desc'), position: 'left' },
+    { targetId: 'tour-lofi', title: t('tour_step_lofi_title'), description: t('tour_step_lofi_desc'), position: 'bottom' },
   ], [t]);
 
   // --- AI HANDLERS ---
@@ -316,7 +329,21 @@ export const GraphEditor: React.FC = () => {
       onTouchStart={interact.handleTouchStart} onTouchMove={interact.handleTouchMove} onTouchEnd={interact.handleTouchEnd}
       onContextMenu={(e) => { e.preventDefault(); setCtxMenu({x:e.clientX, y:e.clientY, worldPos: screenToWorld({x:e.clientX, y:e.clientY}, transform), type:'canvas'}); }} tabIndex={0}>
       
-      <BackgroundGrid transform={transform} isDark={isDark} customColor={customBgColor} />
+      {/* Background Layer: Video (z-0) then Grid with Transparency */}
+      {showLofi && (
+        <BackgroundVideo 
+            videoId={lofiSettings.videoId} 
+            volume={lofiSettings.volume} 
+            isPlaying={lofiSettings.isActive} 
+        />
+      )}
+      
+      <BackgroundGrid 
+        transform={transform} 
+        isDark={isDark} 
+        customColor={customBgColor} 
+        bgOpacity={showLofi && lofiSettings.isActive ? (lofiSettings.opacity / 100) : 1} 
+      />
       
       {/* Project Manager (Top Left) */}
       <ProjectManager 
@@ -343,10 +370,11 @@ export const GraphEditor: React.FC = () => {
       {/* Top Right Controls */}
       <div className="absolute top-6 right-6 z-50 flex items-center gap-2">
         <div className="flex bg-white dark:bg-gray-800 rounded-lg p-1 shadow-md border border-gray-200 dark:border-gray-700 pointer-events-auto">
-            <button className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
-              <Network size={16} /> <span>Mind Map</span>
-            </button>
-            <div className="w-px bg-gray-200 dark:bg-gray-700 mx-1 my-1"></div>
+            {/* Lofi Menu Integrated Here */}
+            {showLofi && <div id="tour-lofi"><LofiMenu settings={lofiSettings} onUpdate={setLofiSettings} t={t} /></div>}
+            
+            {showLofi && <div className="w-px bg-gray-200 dark:bg-gray-700 mx-1 my-1"></div>}
+            
             <button onClick={() => { const l = ['en', 'pt', 'es'] as const; changeLanguage(l[(l.indexOf(language) + 1) % l.length]); }} className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all uppercase" title="Change Language">
                 <Globe size={16} /> {language}
             </button>
@@ -362,6 +390,7 @@ export const GraphEditor: React.FC = () => {
         selectedEdgeId={interact.selectedEdgeId} connectionDraft={interact.connectionDraft} 
         transitionDuration={500} isSimulating={isSimulating} isDraggingNode={!!interact.draggingNodeId} 
         onEdgeSelect={(e, id) => interact.setSelectedEdgeId(id)} onToggleCollapse={toggleEdgeCollapse} 
+        onEdgeDelete={removeEdge}
       />
       
       <GraphNodeLayer 
@@ -381,7 +410,9 @@ export const GraphEditor: React.FC = () => {
       {editingNode && <EditNodeModal t={t} node={nodes.find(n=>n.id===editingNode)!} isOpen={!!editingNode} onClose={()=>setEditingNode(null)} onSave={(id, l, t, d, c) => { const def = BLOCK_REGISTRY[t]; updateNodeData(id, { label: l, type: t, data: d, color: c, inputs: def?.connectors.left, outputs: def?.connectors.right }); }} />}
       
       <GraphControls 
-        isDark={isDark} toggleTheme={toggleTheme} isSimulating={isSimulating} canRunSimulation={isValid} 
+        isDark={isDark} toggleTheme={toggleTheme} 
+        showLofi={showLofi} toggleLofi={() => setShowLofi(prev => !prev)}
+        isSimulating={isSimulating} canRunSimulation={isValid} 
         toggleSimulation={()=>setIsSimulating(p=>!p)} validationErrors={validationErrors} 
         canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} 
         onZoomIn={()=>zoom(0.1)} onZoomOut={()=>zoom(-0.1)} onResetView={reset} 

@@ -36,6 +36,8 @@ export const translations = {
     settings_save: "Save JSON",
     settings_dark: "Dark Mode",
     settings_light: "Light Mode",
+    settings_support: "Support the Project",
+    settings_donate: "Donate & Support",
     
     modal_edit_title: "Edit Topic",
     modal_name: "Topic Name",
@@ -74,6 +76,16 @@ export const translations = {
     tour_step4_desc: "Manage zoom, undo mistakes, toggle themes, and save your project from this dock.",
     tour_step5_title: "Smart Connections",
     tour_step5_desc: "Drag from any handle on a node to connect it. Drop on empty space to create a new linked child.",
+    tour_step_lofi_title: "Lo-Fi Mode",
+    tour_step_lofi_desc: "Focus better with background ambience. You can paste any YouTube Live link, adjust volume, and change opacity here.",
+
+    // Lo-Fi Mode
+    lofi_title: "Lo-Fi Mode",
+    lofi_link: "YouTube Link",
+    lofi_volume: "Volume",
+    lofi_opacity: "Background Visibility",
+    lofi_placeholder: "Paste YouTube URL...",
+    lofi_active: "Active",
   },
   pt: {
     ai_architect: "Arquiteto Científico",
@@ -109,6 +121,8 @@ export const translations = {
     settings_save: "Salvar JSON",
     settings_dark: "Modo Escuro",
     settings_light: "Modo Claro",
+    settings_support: "Apoie o Projeto",
+    settings_donate: "Doar & Apoiar",
     
     modal_edit_title: "Editar Tópico",
     modal_name: "Nome do Tópico",
@@ -140,13 +154,23 @@ export const translations = {
     tour_step1_title: "Bem-vindo ao FlowGraph",
     tour_step1_desc: "Seu novo espaço para pensamento infinito. Vamos fazer um tour rápido pelo essencial.",
     tour_step2_title: "Canvas Infinito",
-    tour_step2_desc: "Clique duas vezes para criar um nó. Arraste para mover. Role para ampliar. Botão direito para opções.",
+    tour_step2_desc: "Clique duas vezes para criar um nó. Arrastra para mover. Role para ampliar. Botão direito para opções.",
     tour_step3_title: "Arquiteto IA",
     tour_step3_desc: "Digite um tópico ou ARRASTE ARQUIVOS de contexto (.md/.txt) para gerar mapas mentais completos instantaneamente.",
     tour_step4_title: "Controles & Histórico",
     tour_step4_desc: "Gerencie zoom, desfaça erros, mude temas e salve seu projeto neste dock.",
     tour_step5_title: "Conexões Inteligentes",
     tour_step5_desc: "Arraste de qualquer alça em um nó para conectar. Solte no espaço vazio para criar um novo filho vinculado.",
+    tour_step_lofi_title: "Modo Lo-Fi",
+    tour_step_lofi_desc: "Concentre-se melhor com ambiente de fundo. Você pode colar qualquer link do YouTube Live, ajustar volume e opacidade.",
+
+    // Lo-Fi Mode
+    lofi_title: "Modo Lo-Fi",
+    lofi_link: "Link do YouTube",
+    lofi_volume: "Volume",
+    lofi_opacity: "Visibilidade do Fundo",
+    lofi_placeholder: "Cole URL do YouTube...",
+    lofi_active: "Ativo",
   },
   es: {
     ai_architect: "Arquitecto Científico",
@@ -182,6 +206,8 @@ export const translations = {
     settings_save: "Guardar JSON",
     settings_dark: "Modo Oscuro",
     settings_light: "Modo Claro",
+    settings_support: "Apoya el Proyecto",
+    settings_donate: "Donar & Apoyar",
     
     modal_edit_title: "Editar Tópico",
     modal_name: "Nombre del Tópico",
@@ -220,5 +246,15 @@ export const translations = {
     tour_step4_desc: "Gestiona el zoom, deshace errores, cambia temas y guarda tu proyecto desde este panel.",
     tour_step5_title: "Conexiones Inteligentes",
     tour_step5_desc: "Arrastra desde cualquier tirador de un nodo para conectar. Suelta en el espacio vacío para crear un hijo vinculado.",
+    tour_step_lofi_title: "Modo Lo-Fi",
+    tour_step_lofi_desc: "Enfócate mejor con ambiente de fondo. Puedes pegar cualquier enlace de YouTube Live, ajustar volumen y opacidad.",
+
+    // Lo-Fi Mode
+    lofi_title: "Modo Lo-Fi",
+    lofi_link: "Enlace de YouTube",
+    lofi_volume: "Volumen",
+    lofi_opacity: "Visibilidad del Fondo",
+    lofi_placeholder: "Pegar URL de YouTube...",
+    lofi_active: "Activo",
   }
 };
