@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { ViewportTransform } from '../shared/types/common';
 import { hexToRgba } from '../shared/utils/color';
@@ -10,7 +11,8 @@ interface BackgroundGridProps {
 
 export const BackgroundGrid: React.FC<BackgroundGridProps> = ({ transform, bgOpacity = 1, baseColor }) => {
   const gridSize = 20 * transform.zoom;
-  const dotRadius = 1.5 * transform.zoom;
+  // Reduced to 0.4 for extremely fine dots
+  const dotRadius = 0.4 * transform.zoom;
   const offsetX = transform.x % gridSize;
   const offsetY = transform.y % gridSize;
 
@@ -31,18 +33,6 @@ export const BackgroundGrid: React.FC<BackgroundGridProps> = ({ transform, bgOpa
         // Dot Color: We assume secondary text color variable for dots, but keeping them subtle.
         // We set dots to have a fixed low opacity relative to the container.
         backgroundImage: `radial-gradient(var(--text-secondary) ${dotRadius}px, transparent ${dotRadius}px)`,
-        
-        // Note: setting opacity on the DIV affects everything inside (dots).
-        // Since we want to fade the BACKGROUND COLOR but keep DOTS visible (maybe?), 
-        // actually usually we want to fade everything to see the video clearly.
-        // But if we want dots to remain over video, we should separate them.
-        // For simplicity and typical "focus mode", fading everything including dots is fine/better.
-        // But the user asked for "Background Visibility", usually implying the color fill.
-        
-        // Current implementation: hexToRgba affects only the background-color property.
-        // The dots (backgroundImage) will remain fully opaque (relative to the div).
-        // If we want dots to also fade, we would use opacity on the div.
-        // Assuming "Background Visibility" means "See the video", fading color is key.
       }}
     >
     </div>

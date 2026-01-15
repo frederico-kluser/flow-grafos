@@ -1,8 +1,11 @@
+
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, Send, Loader2, Mic, MicOff, BrainCircuit, X, Lightbulb, CheckCircle2, FileText, UploadCloud } from 'lucide-react';
+import { Sparkles, Send, Loader2, Mic, MicOff, BrainCircuit, X, Lightbulb, CheckCircle2, FileText, UploadCloud, FileJson } from 'lucide-react';
 import { AIInteractiveResponse, AIPlanOption, hasAPIKey, constructMindMapPrompt } from '../../features/ai/gemini';
 import { generateId } from '../../shared/utils/id-generator';
 import { AIManualBridge } from './AIManualBridge';
+import { APIKeyModal } from './APIKeyModal';
+import { NodeData, EdgeData } from '../../features/graph/types';
 
 interface AIAssistantProps {
   onGenerate: (prompt: string) => Promise<AIInteractiveResponse | null>;
@@ -11,6 +14,9 @@ interface AIAssistantProps {
   t: (key: any) => string;
   isGlowing?: boolean;
   onStopGlow?: () => void;
+  // Context for Manual Prompt Construction
+  nodes: NodeData[];
+  currentLanguage: string;
 }
 
 interface AttachedFile {
@@ -77,7 +83,9 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   onApplyOption,
   t,
   isGlowing,
-  onStopGlow
+  onStopGlow,
+  nodes,
+  currentLanguage
 }) => {
   const [prompt, setPrompt] = useState('');
   const [isListening, setIsListening] = useState(false);
@@ -88,8 +96,9 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
   
-  // Manual Mode Bridge State
+  // Manual Mode & Key Modal State
   const [isManualMode, setIsManualMode] = useState(false);
+  const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
   const [manualPromptString, setManualPromptString] = useState('');
 
   const recognitionRef = useRef<any>(null);
@@ -134,7 +143,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = false;
-      recognition.lang = 'en-US'; 
+      recognition.lang = currentLanguage === 'pt' ? 'pt-BR' : currentLanguage === 'es' ? 'es-ES' : 'en-US'; 
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
         setPrompt(prev => prev + (prev ? ' ' : '') + transcript);
@@ -147,7 +156,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
       recognition.onend = () => setIsListening(false);
       recognitionRef.current = recognition;
     }
-  }, []);
+  }, [currentLanguage]);
 
   const toggleListening = () => {
     if (!recognitionRef.current) { alert("Voice not supported."); return; }
@@ -173,29 +182,65 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
 
   const removeFile = (index: number) => setAttachedFiles(prev => prev.filter((_, i) => i !== index));
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if(e) e.preventDefault();
-    if ((!prompt.trim() && attachedFiles.length === 0) || isProcessing) return;
-    
-    // Stop glow if active
-    if (isGlowing && onStopGlow) onStopGlow();
-
+  const preparePrompt = () => {
     let finalPrompt = prompt;
     if (attachedFiles.length > 0) {
       const contextString = attachedFiles.map(f => `--- FILE: ${f.name} ---\n${f.content}\n--- END FILE ---`).join('\n\n');
       finalPrompt = `CONTEXT FILES:\n${contextString}\n\nUSER REQUEST: ${prompt}`;
     }
+    return finalPrompt;
+  };
 
+  const triggerGeneration = async (finalPrompt: string) => {
+    setAiState(null); 
+    setIsModalOpen(true);
+    const response = await onGenerate(finalPrompt);
+    if (response) { 
+        setAiState(response); 
+        setPrompt(''); 
+        setAttachedFiles([]); 
+    } else { 
+        setIsModalOpen(false); 
+    }
+  };
+
+  // Triggered by the JSON button or when no API key is found
+  const openManualMode = () => {
+    // 1. Construct the sophisticated prompt locally using the same logic as the API
+    const userPrompt = preparePrompt();
+    const finalUserGoal = userPrompt.trim() || "Create a comprehensive mind map structure";
+    const fullPrompt = constructMindMapPrompt(finalUserGoal, nodes, currentLanguage); 
+    
+    setManualPromptString(fullPrompt);
+    setIsManualMode(true);
+    setIsKeyModalOpen(false);
+    
+    // Optional: We could clear the prompt here, but keeping it might be nice if the user cancels
+    // setPrompt(''); 
+    // setAttachedFiles([]);
+  };
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if(e) e.preventDefault();
+    if ((!prompt.trim() && attachedFiles.length === 0) || isProcessing) return;
+    
+    // Stop glow if active (Tutorial interaction)
+    if (isGlowing && onStopGlow) onStopGlow();
+
+    // CHECK: If user has NO API Key, go straight to Manual Bridge (Free Mode)
+    // CRITICAL: Do this BEFORE setting any loading state so it feels instant
     if (!hasAPIKey()) {
-       const fullPrompt = constructMindMapPrompt(finalPrompt, [], 'en'); 
-       setManualPromptString(fullPrompt);
-       setIsManualMode(true);
-       setPrompt(''); setAttachedFiles([]); return;
+       openManualMode();
+       return;
     }
 
-    setAiState(null); setIsModalOpen(true);
-    const response = await onGenerate(finalPrompt);
-    if (response) { setAiState(response); setPrompt(''); setAttachedFiles([]); } else { setIsModalOpen(false); }
+    // Otherwise, try automatic generation
+    await triggerGeneration(preparePrompt());
+  };
+
+  const handleKeySuccess = async () => {
+      setIsKeyModalOpen(false);
+      await triggerGeneration(preparePrompt());
   };
 
   const handleManualSuccess = async (rawData: any) => {
@@ -215,6 +260,8 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
           });
           await onApplyOption({ label: selectedOption.label || "Manual Import", reasoning: selectedOption.reasoning || "Imported from external AI", nodes, edges });
           setIsManualMode(false);
+          setPrompt('');
+          setAttachedFiles([]);
       } catch (e) { console.error("Manual Parse Error", e); alert("Failed to parse manual input. Check JSON structure."); }
   };
 
@@ -226,9 +273,11 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
 
   return (
     <>
+      {isKeyModalOpen && <APIKeyModal onSuccess={handleKeySuccess} onManualMode={openManualMode} onClose={() => setIsKeyModalOpen(false)} t={t} />}
       {isManualMode && <AIManualBridge promptToCopy={manualPromptString} onSuccess={handleManualSuccess} onClose={() => setIsManualMode(false)} t={t} />}
 
-      {isModalOpen && !isManualMode && (
+      {/* Result Preview Modal */}
+      {isModalOpen && !isManualMode && !isKeyModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
            <div className="absolute inset-0 bg-black/60 backdrop-blur-md animate-in fade-in duration-300" onClick={() => setIsModalOpen(false)} />
            <div className="relative w-full max-w-2xl bg-white/95 dark:bg-[#282a36]/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-[#bd93f9]/30 p-8 flex flex-col gap-6 animate-in zoom-in-95 fade-in duration-300 slide-in-from-bottom-4">
@@ -289,9 +338,10 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
         </div>
       )}
 
+      {/* AI Input Bar (Bottom) */}
       <div id="tour-ai" className="absolute bottom-10 left-1/2 -translate-x-1/2 z-[60] w-full max-w-xl px-4 pointer-events-none">
         <form onSubmit={handleSubmit} className="pointer-events-auto relative group">
-          {/* POST TOUR GLOW: Flat neon styling */}
+          {/* Effects: Neon Glow if active in tutorial or special state */}
           {isGlowing && (
              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 animate-pulse blur-lg opacity-70"></div>
           )}
@@ -327,8 +377,20 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
             )}
 
             <div className="flex items-end w-full px-2">
+                {/* Manual Mode Trigger / Icon */}
                 <div className="pl-2 pr-2 pb-3 text-[#bd93f9]">
-                  {isProcessing && !isModalOpen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} className={isGlowing ? "animate-ping" : ""} />}
+                  {isProcessing && !isModalOpen ? (
+                      <Loader2 size={24} className="animate-spin" />
+                  ) : (
+                      <button 
+                        type="button" 
+                        onClick={openManualMode} 
+                        className="hover:bg-[#bd93f9]/10 rounded-lg p-1 transition-colors group/json"
+                        title="Manual JSON Bridge (Use External AI)"
+                      >
+                        <FileJson size={24} className="transition-transform group-hover/json:scale-110" />
+                      </button>
+                  )}
                 </div>
                 
                 <textarea 

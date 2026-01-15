@@ -1,3 +1,4 @@
+
 import React, { memo } from 'react';
 
 interface HandleProps {
@@ -12,14 +13,12 @@ interface HandleProps {
 }
 
 export const Handle = memo(({ side, nodeId, index, isConnecting, isValidTarget, isConnectionStart, onMouseDown, onMouseUp }: HandleProps) => {
-  let positionClass = '';
   
-  switch(side) {
-    case 'left': positionClass = 'left-0 -translate-x-1/2 top-1/2 -translate-y-1/2'; break;
-    case 'right': positionClass = 'right-0 translate-x-1/2 top-1/2 -translate-y-1/2'; break;
-    case 'top': positionClass = 'top-0 -translate-y-1/2 left-1/2 -translate-x-1/2'; break;
-    case 'bottom': positionClass = 'bottom-0 translate-y-1/2 left-1/2 -translate-x-1/2'; break;
-  }
+  // Base styles
+  // We use standard centering (top-1/2 left-1/2 -translate...) for ALL handles.
+  // This relies on the parent (NodeHandleList wrapper) positioning itself at the exact edge coordinate.
+  // This prevents issues where 'bottom-0' might misinterpret the parent container's height.
+  const positionClass = 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2';
 
   // Base: Border Gray-400 (Light) / Dracula Comment #6272a4 (Dark)
   let styles = "w-4 h-4 bg-white dark:bg-[#282a36] border-2 border-gray-400 dark:border-[#6272a4] transition-all duration-300";

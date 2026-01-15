@@ -1,14 +1,12 @@
+
 import { GoogleGenAI, Type } from "@google/genai";
 import { NodeData, EdgeData } from "../graph/types";
 import { generateId } from "../../shared/utils/id-generator";
 
-// Initialize Gemini Client safely
-const ai = process.env.API_KEY 
-  ? new GoogleGenAI({ apiKey: process.env.API_KEY })
-  : null;
-
 const TEXT_MODEL_NAME = "gemini-3-flash-preview";
 const IMAGE_MODEL_NAME = "gemini-2.5-flash-image";
+
+const LOCAL_STORAGE_KEY = 'gemini_api_key';
 
 export interface AIPlanOption {
   label: string;
@@ -22,6 +20,30 @@ export interface AIInteractiveResponse {
   options: AIPlanOption[]; 
   isFinal?: boolean;
 }
+
+// --- KEY MANAGEMENT ---
+
+export const getStoredKey = (): string | null => {
+  return localStorage.getItem(LOCAL_STORAGE_KEY);
+};
+
+export const saveKey = (key: string) => {
+  localStorage.setItem(LOCAL_STORAGE_KEY, key);
+};
+
+export const removeKey = () => {
+  localStorage.removeItem(LOCAL_STORAGE_KEY);
+};
+
+export const hasAPIKey = (): boolean => {
+  return !!getStoredKey();
+};
+
+const getAIClient = (): GoogleGenAI | null => {
+  const key = getStoredKey();
+  if (!key) return null;
+  return new GoogleGenAI({ apiKey: key });
+};
 
 // --- SCIENTIFIC KNOWLEDGE BASE ---
 const EXPERT_KNOWLEDGE = `
@@ -196,7 +218,9 @@ export const parseGeneratedJSON = (text: string): any => {
 };
 
 const generateIconicImage = async (prompt: string, style: string): Promise<string | undefined> => {
+  const ai = getAIClient();
   if (!ai) return undefined;
+  
   try {
     const response = await ai.models.generateContent({
       model: IMAGE_MODEL_NAME,
@@ -222,13 +246,12 @@ const generateIconicImage = async (prompt: string, style: string): Promise<strin
   }
 };
 
-export const hasAPIKey = () => !!process.env.API_KEY;
-
 export const generateNodeDescription = async (
   label: string, 
   context: string,
   language: string = 'en'
 ): Promise<string> => {
+  const ai = getAIClient();
   if (!ai) throw new Error("No API Key");
   
   const response = await ai.models.generateContent({
@@ -246,6 +269,7 @@ export const generateMindMapStructure = async (
   language: string = 'en'
 ): Promise<AIInteractiveResponse> => {
   
+  const ai = getAIClient();
   if (!ai) throw new Error("No API Key");
 
   const fullPrompt = constructMindMapPrompt(prompt, currentNodes, language);

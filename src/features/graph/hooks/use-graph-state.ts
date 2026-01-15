@@ -83,6 +83,13 @@ export const useGraphState = () => {
     ));
   }, [pushSnapshot]);
 
+  // New: Bulk set graph data with history snapshot
+  const setGraph = useCallback((newNodes: NodeData[], newEdges: EdgeData[]) => {
+    pushSnapshot();
+    setNodes(newNodes);
+    setEdges(newEdges);
+  }, [pushSnapshot]);
+
   const addEdge = useCallback((
     draft: ConnectionDraft | Partial<EdgeData>, 
     targetId: string, 
@@ -152,7 +159,7 @@ export const useGraphState = () => {
   }, [clearHistory]);
 
   return { 
-    nodes, edges, addNode, removeNodes, updateNodes, updateNodeData, updateEdgeData, toggleEdgeCollapse,
+    nodes, edges, addNode, removeNodes, updateNodes, updateNodeData, updateEdgeData, toggleEdgeCollapse, setGraph,
     addEdge, removeEdge, loadGraph, undo: performUndo, redo: performRedo, pushSnapshot, canUndo, canRedo 
   };
 };

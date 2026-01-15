@@ -1,3 +1,4 @@
+
 import React, { memo } from 'react';
 import { Handle } from '../atoms/Handle';
 import { HANDLE_SPACING } from '../../shared/constants/layout';
@@ -7,8 +8,8 @@ interface NodeHandleListProps {
   nodeId: string;
   count: number;
   side: 'left' | 'right' | 'top' | 'bottom';
-  nodeWidth: number;
-  nodeHeight: number;
+  nodeWidth: number; // Kept for compatibility but unused for positioning now
+  nodeHeight: number; // Kept for compatibility but unused for positioning now
   isConnecting: boolean;
   connectionDraft: ConnectionDraft | null;
   onHandleMouseDown?: (e: React.MouseEvent, nodeId: string, index: number, side: 'top'|'bottom'|'left'|'right') => void;
@@ -17,39 +18,44 @@ interface NodeHandleListProps {
 }
 
 export const NodeHandleList = memo(({
-  nodeId, count, side, nodeWidth, nodeHeight, isConnecting,
+  nodeId, count, side, isConnecting,
   connectionDraft, onHandleMouseDown, onHandleMouseUp, isOmniDirectional = false
 }: NodeHandleListProps) => {
   
   if (count === 0) return null;
 
-  const stackSize = (count - 1) * HANDLE_SPACING;
-  let startX = 0;
-  let startY = 0;
-
-  if (side === 'left') {
-    startX = 0;
-    startY = (nodeHeight / 2) - (stackSize / 2);
-  } else if (side === 'right') {
-    startX = nodeWidth;
-    startY = (nodeHeight / 2) - (stackSize / 2);
-  } else if (side === 'top') {
-    startX = (nodeWidth / 2) - (stackSize / 2);
-    startY = 0;
-  } else if (side === 'bottom') {
-    startX = (nodeWidth / 2) - (stackSize / 2);
-    startY = nodeHeight;
-  }
-
   return (
     <>
       {Array.from({ length: count }).map((_, i) => {
-        const offset = i * HANDLE_SPACING;
-        let finalX = startX;
-        let finalY = startY;
+        // Calculate offset from center to stack multiple handles
+        // Example for 3 handles: -30, 0, +30 (if spacing is 30)
+        const stackOffset = (i - (count - 1) / 2) * HANDLE_SPACING;
 
-        if (side === 'left' || side === 'right') finalY += offset;
-        else finalX += offset;
+        // CSS Positioning Logic (Percentage based)
+        // This ensures the handle sticks to the node edge instantly even during resize
+        const style: React.CSSProperties = {
+            position: 'absolute',
+            zIndex: 50,
+            pointerEvents: 'none' // Wrapper shouldn't block, child Handle does
+        };
+
+        if (side === 'left') {
+            style.left = '0';
+            style.top = '50%';
+            style.transform = `translate(-50%, calc(-50% + ${stackOffset}px))`;
+        } else if (side === 'right') {
+            style.left = '100%';
+            style.top = '50%';
+            style.transform = `translate(-50%, calc(-50% + ${stackOffset}px))`;
+        } else if (side === 'top') {
+            style.top = '0';
+            style.left = '50%';
+            style.transform = `translate(calc(-50% + ${stackOffset}px), -50%)`;
+        } else if (side === 'bottom') {
+            style.top = '100%';
+            style.left = '50%';
+            style.transform = `translate(calc(-50% + ${stackOffset}px), -50%)`;
+        }
 
         let isValidTarget = false;
         if (isConnecting && connectionDraft?.sourceNodeId !== nodeId) {
@@ -68,8 +74,7 @@ export const NodeHandleList = memo(({
         return (
           <div 
             key={`${side}-${i}`} 
-            className="absolute z-50 pointer-events-none" 
-            style={{ left: `${finalX}px`, top: `${finalY}px` }}
+            style={style}
           >
              <div className="pointer-events-auto">
                 <Handle

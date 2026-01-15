@@ -1,11 +1,11 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { NodeData, NodeType, ChecklistItem } from '../../features/graph/types';
-import { X, Check, Upload, AlignLeft, Image as ImageIcon, Palette, Shapes, Sparkles, CheckSquare, Plus, Trash2 } from 'lucide-react';
+import { X, Check, Upload, AlignLeft, Image as ImageIcon, Palette, Shapes, CheckSquare, Plus, Trash2, GripHorizontal } from 'lucide-react';
 import { COLOR_PALETTE } from '../../shared/utils/color';
 import { NODE_SHAPES, getShapeClass } from '../../features/graph/config/shapes';
-import { generateNodeDescription, hasAPIKey, constructDescriptionPrompt } from '../../features/ai/gemini';
-import { AIManualBridge } from './AIManualBridge';
 import { generateId } from '../../shared/utils/id-generator';
+import { useDraggable } from '../../hooks/useDraggable';
 
 interface EditNodeModalProps {
   node: NodeData;
@@ -24,9 +24,10 @@ export const EditNodeModal: React.FC<EditNodeModalProps> = ({ node, isOpen, onCl
   const [checklist, setChecklist] = useState<ChecklistItem[]>(node.data?.checklist || []);
   const [newItemText, setNewItemText] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [manualModePrompt, setManualModePrompt] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Draggable State - Start at 0,0 (Centered by default CSS, then translated)
+  const { position, handleMouseDown } = useDraggable({ x: 0, y: 0 });
 
   useEffect(() => {
     if (isOpen) {
@@ -70,20 +71,6 @@ export const EditNodeModal: React.FC<EditNodeModalProps> = ({ node, isOpen, onCl
   const toggleChecklistItem = (id: string) => setChecklist(prev => prev.map(item => item.id === id ? { ...item, completed: !item.completed } : item));
   const deleteChecklistItem = (id: string) => setChecklist(prev => prev.filter(item => item.id !== id));
 
-  const handleGenerateDescription = async () => {
-    if (isGenerating) return;
-    setIsGenerating(true);
-    if (hasAPIKey()) {
-        try {
-            const desc = await generateNodeDescription(label, "Expanding on the concept.", 'en');
-            setDescription(prev => prev + (prev ? "\n\n" : "") + desc);
-        } catch (e) { console.error(e); alert("AI Generation failed."); } finally { setIsGenerating(false); }
-    } else {
-        const prompt = constructDescriptionPrompt(label, "Expand on this topic.", 'en');
-        setManualModePrompt(prompt); setIsGenerating(false); 
-    }
-  };
-
   const previewShapeClass = getShapeClass(shape);
   let headerRadius = 'rounded-t-xl';
   if (previewShapeClass.includes('rounded-none')) headerRadius = 'rounded-none';
@@ -92,12 +79,18 @@ export const EditNodeModal: React.FC<EditNodeModalProps> = ({ node, isOpen, onCl
 
   return (
     <>
-      {manualModePrompt && <AIManualBridge promptToCopy={manualModePrompt} title={t('modal_gen_desc')} isJsonMode={false} onSuccess={(text) => { setDescription(prev => prev + (prev ? "\n\n" : "") + text); setManualModePrompt(null); }} onClose={() => setManualModePrompt(null)} t={t} />}
-
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onClick={onClose} />
+      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none">
+        {/* Backdrop - pointer-events-auto allows clicking background to close */}
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity pointer-events-auto" onClick={onClose} />
         
-        <div className="relative bg-white dark:bg-[#282a36] rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col md:flex-row border border-gray-200 dark:border-[#44475a] animate-in fade-in zoom-in-95 duration-200 h-[90vh] md:h-auto">
+        {/* Modal Container */}
+        <div 
+            className="relative bg-white dark:bg-[#282a36] rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col md:flex-row border border-gray-200 dark:border-[#44475a] animate-in fade-in zoom-in-95 duration-200 h-[90vh] md:h-auto pointer-events-auto"
+            style={{ 
+                transform: `translate(${position.x}px, ${position.y}px)`,
+                transition: 'transform 0.05s linear' // Low latency follow
+            }}
+        >
           
           <div className="w-full md:w-[280px] bg-gray-50 dark:bg-[#282a36] p-5 flex flex-col gap-6 border-r border-gray-100 dark:border-[#44475a] overflow-y-auto">
               <div>
@@ -148,9 +141,16 @@ export const EditNodeModal: React.FC<EditNodeModalProps> = ({ node, isOpen, onCl
           </div>
 
           <div className="flex-1 flex flex-col h-full overflow-hidden">
-              <div className="px-6 py-4 border-b border-gray-100 dark:border-[#44475a] flex justify-between items-center bg-white dark:bg-[#282a36] sticky top-0 z-10">
-                <h2 className="text-xl font-bold text-gray-900 dark:text-[#f8f8f2]">{t('modal_edit_title')}</h2>
-                <button type="button" onClick={onClose} className="p-1 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-[#44475a] transition-colors"><X size={24} /></button>
+              {/* DRAGGABLE HEADER */}
+              <div 
+                className="px-6 py-4 border-b border-gray-100 dark:border-[#44475a] flex justify-between items-center bg-white dark:bg-[#282a36] sticky top-0 z-10 cursor-move select-none active:cursor-grabbing"
+                onMouseDown={handleMouseDown}
+              >
+                <div className="flex items-center gap-2">
+                    <GripHorizontal size={20} className="text-gray-400" />
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-[#f8f8f2]">{t('modal_edit_title')}</h2>
+                </div>
+                <button type="button" onClick={onClose} className="p-1 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-[#44475a] transition-colors cursor-pointer" onMouseDown={(e) => e.stopPropagation()}><X size={24} /></button>
               </div>
 
               <form onSubmit={handleSubmit} className="p-6 space-y-6 overflow-y-auto flex-1">
@@ -184,7 +184,6 @@ export const EditNodeModal: React.FC<EditNodeModalProps> = ({ node, isOpen, onCl
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center">
                       <label className="text-sm font-medium text-gray-700 dark:text-[#f8f8f2] flex items-center gap-2"><AlignLeft size={16} /> {t('modal_desc')}</label>
-                      <button type="button" onClick={handleGenerateDescription} disabled={isGenerating || !label.trim()} className="text-xs flex items-center gap-1 text-[#bd93f9] font-bold hover:underline disabled:opacity-50"><Sparkles size={12} />{t('modal_gen_desc') || "Auto-Generate"}</button>
                   </div>
                   <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="# Header\n- List item" rows={4} className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-[#44475a] bg-white dark:bg-[#282a36] text-gray-900 dark:text-[#f8f8f2] text-sm focus:ring-2 focus:ring-[#bd93f9] outline-none resize-none font-mono" />
                 </div>

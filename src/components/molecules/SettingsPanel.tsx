@@ -1,8 +1,10 @@
+
 import React, { useRef, useState, useEffect } from 'react';
-import { Upload, Download, RefreshCcw, X, Globe, Headphones, Music, Palette, PaintBucket } from 'lucide-react';
+import { Upload, Download, RefreshCcw, X, Globe, Headphones, Music, Palette, PaintBucket, BrainCircuit, Key, ExternalLink, Trash2, CheckCircle2 } from 'lucide-react';
 import { Language } from '../../i18n/locales';
 import { ThemeName } from '../../hooks/useTheme';
 import { THEMES } from '../../features/graph/config/themes';
+import { hasAPIKey, saveKey, removeKey } from '../../features/ai/gemini';
 
 interface SettingsPanelProps {
   currentTheme: ThemeName;
@@ -35,6 +37,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   
+  // --- AI KEY STATE ---
+  const [keyInput, setKeyInput] = useState('');
+  const [isKeySaved, setIsKeySaved] = useState(false);
+
   // --- PRANK STATE ---
   const [prankCount, setPrankCount] = useState(0);
   const [lightBtnStyle, setLightBtnStyle] = useState<React.CSSProperties>({});
@@ -44,6 +50,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     // Check if user already beat the game
     const isDone = localStorage.getItem(PRANK_KEY);
     if (isDone) setPrankCount(999);
+    
+    // Check AI Key status
+    setIsKeySaved(hasAPIKey());
   }, []);
 
   const handleLightBtnHover = () => {
@@ -86,6 +95,19 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const file = e.target.files?.[0];
     if (file) { onUpload(file); onClose(); }
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleSaveKey = () => {
+    if (keyInput.trim()) {
+        saveKey(keyInput.trim());
+        setIsKeySaved(true);
+        setKeyInput('');
+    }
+  };
+
+  const handleRemoveKey = () => {
+    removeKey();
+    setIsKeySaved(false);
   };
 
   return (
@@ -147,6 +169,67 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         </button>
                     );
                 })}
+            </div>
+          </div>
+
+          <div className="h-px bg-border" />
+          
+          {/* AI KEY SECTION (BYOK) */}
+          <div className="space-y-4">
+            <h4 className="text-xs font-bold text-secondary uppercase tracking-wider flex items-center gap-2">
+                <BrainCircuit size={14} /> {t('settings_ai')} (BYOK)
+            </h4>
+            
+            <div className="bg-canvas border border-border rounded-xl p-4 space-y-3">
+               <div className="flex items-start gap-3">
+                  <div className={`p-2 rounded-lg ${isKeySaved ? 'bg-green-500/10 text-green-500' : 'bg-surface-hover text-secondary'}`}>
+                      <Key size={18} />
+                  </div>
+                  <div className="flex-1">
+                      <h5 className="text-sm font-bold text-primary">{t('apikey_title')}</h5>
+                      <p className="text-xs text-secondary mt-1 leading-relaxed">
+                          {t('apikey_desc')}
+                      </p>
+                  </div>
+               </div>
+
+               {isKeySaved ? (
+                   <div className="flex items-center justify-between bg-green-500/10 border border-green-500/20 rounded-lg p-3">
+                       <div className="flex items-center gap-2 text-green-600 dark:text-green-400 text-sm font-bold">
+                           <CheckCircle2 size={16} />
+                           {t('apikey_status_saved')}
+                       </div>
+                       <button 
+                         onClick={handleRemoveKey}
+                         className="p-1.5 hover:bg-red-500/10 text-secondary hover:text-red-500 rounded-md transition-colors"
+                         title={t('apikey_remove')}
+                       >
+                           <Trash2 size={16} />
+                       </button>
+                   </div>
+               ) : (
+                   <div className="space-y-2">
+                       <input 
+                         type="password" 
+                         value={keyInput}
+                         onChange={(e) => setKeyInput(e.target.value)}
+                         placeholder={t('apikey_placeholder')}
+                         className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-surface text-primary outline-none focus:ring-2 focus:ring-accent placeholder-secondary/50 font-mono"
+                       />
+                       <div className="flex justify-between items-center">
+                           <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline flex items-center gap-1">
+                               {t('apikey_link')} <ExternalLink size={10} />
+                           </a>
+                           <button 
+                             onClick={handleSaveKey}
+                             disabled={!keyInput.trim()}
+                             className="px-3 py-1.5 bg-accent hover:bg-accent-hover text-white text-xs font-bold rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                           >
+                               {t('apikey_save')}
+                           </button>
+                       </div>
+                   </div>
+               )}
             </div>
           </div>
 

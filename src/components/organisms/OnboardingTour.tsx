@@ -288,9 +288,9 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({
         />
       )}
 
-      {/* Popover */}
+      {/* Popover - z-[9010] ensures it is always above the mask (9000) and blockers (9001) */}
       <div 
-        className="absolute pointer-events-auto transition-all duration-500 ease-out flex flex-col"
+        className="absolute pointer-events-auto transition-all duration-500 ease-out flex flex-col z-[9010]"
         style={{ top: popTop, left: popLeft, width: popoverWidth }}
       >
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-300">

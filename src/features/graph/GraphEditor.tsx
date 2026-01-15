@@ -12,6 +12,7 @@ import { useViewport } from '../../hooks/useViewport';
 import { useTheme } from '../../hooks/useTheme';
 import { useGraphValidation } from '../../hooks/useGraphValidation';
 import { useLanguage } from '../../hooks/useLanguage';
+import { useAIGeneration } from '../../hooks/useAIGeneration';
 
 // Utils
 import { generateId } from '../../shared/utils/id-generator';
@@ -34,23 +35,20 @@ import { EditNodeModal } from '../../components/organisms/EditNodeModal';
 import { GraphControls } from '../../components/molecules/GraphControls';
 import { GraphCanvasLayer } from './components/layers/GraphCanvasLayer';
 import { GraphNodeLayer } from './components/layers/GraphNodeLayer';
-import { AIAssistant } from '../../components/organisms/AIAssistant';
 import { OnboardingTour, TourStep } from '../../components/organisms/OnboardingTour';
 import { ProjectManager } from '../../components/molecules/ProjectManager';
 import { ProjectNameModal } from '../../components/organisms/ProjectNameModal';
 import { LofiMenu, LofiSettings } from '../../components/molecules/LofiMenu';
 import { BackgroundVideo } from '../../components/atoms/BackgroundVideo';
 import { GraphToolbar } from '../../components/molecules/GraphToolbar';
-
-// AI Integration
-import { generateMindMapStructure, AIInteractiveResponse, AIPlanOption } from '../ai/gemini';
+import { AIAssistant } from '../../components/organisms/AIAssistant';
 
 export const GraphEditor: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   
   // --- STATE MANAGEMENT ---
   const { 
-    nodes, edges, updateNodes, updateNodeData, addEdge, removeEdge, toggleEdgeCollapse,
+    nodes, edges, updateNodes, updateNodeData, addEdge, removeEdge, toggleEdgeCollapse, setGraph,
     removeNodes, addNode, loadGraph, undo, redo, pushSnapshot, canUndo, canRedo 
   } = useGraphState();
 
@@ -65,12 +63,10 @@ export const GraphEditor: React.FC = () => {
   const [editingNode, setEditingNode] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, worldPos: Position, type: 'canvas'|'node', nodeId?: string } | null>(null);
   const [customBgColor, setCustomBgColor] = useState<string | null>(null);
-  const [isAIProcessing, setIsAIProcessing] = useState(false);
   
   // Tour & Onboarding State
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [tourStepIndex, setTourStepIndex] = useState(0);
-  const [postTourGlow, setPostTourGlow] = useState(false);
   
   const [isSimulating, setIsSimulating] = useState(false);
   
@@ -94,11 +90,10 @@ export const GraphEditor: React.FC = () => {
     isActive: false
   });
 
-  // References for async operations (AI)
-  const nodesRef = useRef(nodes);
-  const edgesRef = useRef(edges);
-  nodesRef.current = nodes;
-  edgesRef.current = edges;
+  // --- AI HOOK ---
+  const { generatePlan, applyPlan, isGenerating } = useAIGeneration({
+    nodes, edges, setGraph, setTransform, language
+  });
 
   // --- PERSISTENCE HOOK ---
   const { 
@@ -174,7 +169,6 @@ export const GraphEditor: React.FC = () => {
         nodes: [], edges: []
     });
     setTransform({ x: 0, y: 0, zoom: 1 });
-    setPostTourGlow(true);
     if (projectsList.length <= 1) {
        setTimeout(() => setNameModal({ isOpen: true, type: 'tutorial' }), 500);
     }
@@ -195,8 +189,8 @@ export const GraphEditor: React.FC = () => {
         const timer = setTimeout(() => { setTourStepIndex(4); }, 800);
         return () => clearTimeout(timer);
     }
-    // STEP 5: Scramble for Auto-Layout Demo
-    if (isTourOpen && tourStepIndex === 5 && !hasScrambledRef.current) {
+    // STEP 4: Scramble for Auto-Layout Demo
+    if (isTourOpen && tourStepIndex === 4 && !hasScrambledRef.current) {
         hasScrambledRef.current = true;
         pushSnapshot();
         
@@ -252,17 +246,17 @@ export const GraphEditor: React.FC = () => {
     pushSnapshot(); 
     updateNodes(() => calculateAutoLayout(nodes, edges, 'mindmap')); 
     reset(); 
-    if (isTourOpen && tourStepIndex === 5) setTimeout(() => setTourStepIndex(6), 800);
+    if (isTourOpen && tourStepIndex === 4) setTimeout(() => setTourStepIndex(5), 800);
   };
 
   const handleUndoClick = () => {
     undo();
-    if (isTourOpen && tourStepIndex === 6) setTimeout(() => setTourStepIndex(7), 500);
+    if (isTourOpen && tourStepIndex === 5) setTimeout(() => setTourStepIndex(6), 500);
   };
 
   const handleRedoClick = () => {
     redo();
-    if (isTourOpen && tourStepIndex === 7) setTimeout(() => setTourStepIndex(8), 500);
+    if (isTourOpen && tourStepIndex === 6) setTimeout(() => setTourStepIndex(7), 500);
   };
 
   const handleNameModalConfirm = (name: string) => {
@@ -271,21 +265,6 @@ export const GraphEditor: React.FC = () => {
       if (currentProjectId) renameProject(currentProjectId, name);
     }
     setNameModal({ ...nameModal, isOpen: false });
-  };
-
-  const handleApplyAIOption = async (option: AIPlanOption): Promise<AIInteractiveResponse | null> => {
-      setIsAIProcessing(true);
-      const currentNodes = [...nodesRef.current];
-      const placeholderIds = currentNodes.filter(n => n.id === 'root' || n.label === 'Central Topic').map(n => n.id);
-      let mergedNodes = currentNodes.filter(n => !placeholderIds.includes(n.id));
-      let mergedEdges = [...edgesRef.current].filter(e => !placeholderIds.includes(e.source) && !placeholderIds.includes(e.target));
-      option.nodes.forEach(nn => { mergedNodes.push(nn); });
-      option.edges.forEach(ne => { mergedEdges.push(ne); });
-      const laidOutNodes = calculateAutoLayout(mergedNodes, mergedEdges, 'mindmap');
-      pushSnapshot();
-      loadGraph({ id: currentProjectId || generateId(), version: "1.0.0", metadata: { name: "AI Updated", createdAt: Date.now(), lastModified: Date.now() }, mode: 'mindmap', viewport: transform, nodes: laidOutNodes, edges: mergedEdges, config: { backgroundColor: customBgColor } });
-      setIsAIProcessing(false);
-      return null; 
   };
 
   const createConnectedNode = useCallback((parentId: string, parentSide: HandleSide, parentIdx: number, positionOverride?: Position) => {
@@ -376,23 +355,23 @@ export const GraphEditor: React.FC = () => {
     { targetId: 'center', title: t('tour_step1_title'), description: t('tour_step1_desc') },
     { targetId: 'canvas-area', title: t('tour_step2_title'), description: t('tour_step2_desc'), waitForAction: true, position: 'left-fixed', hideClose: true },
     { targetId: nodes[0] ? `node-${nodes[0].id}` : 'canvas-area', title: t('tour_connect_title'), description: t('tour_connect_desc'), position: 'right', waitForAction: true },
-    { targetId: 'tour-ai', title: t('tour_step3_title'), description: t('tour_step3_desc'), position: 'top', preventInteraction: true },
+    // AI Step removed here
     { targetId: 'tour-auto-layout', title: t('tour_layout_title'), description: t('tour_layout_desc'), position: 'left', waitForAction: true },
     { targetId: 'tour-undo', title: "Undo", description: "Undo actions.", position: 'left', waitForAction: true },
     { targetId: 'tour-redo', title: "Redo", description: "Redo actions.", position: 'left', waitForAction: true },
     { targetId: 'tour-controls', title: t('tour_step4_title'), description: t('tour_step4_desc'), position: 'left', preventInteraction: true },
-    // Lo-Fi Step (Non-interactive)
     { 
         targetId: 'tour-lofi', 
         title: t('tour_step_lofi_title'), 
-        description: t('tour_step_lofi_desc'), // Explains functionality
+        description: t('tour_step_lofi_desc'),
         position: 'left'
     },
+    // Final AI Step
+    { targetId: 'tour-ai', title: t('ai_architect'), description: "Type here to build maps with AI.", position: 'top', waitForAction: true }
   ], [t, language, nodes]);
 
   // --- PDF EXPORT MOCK ---
   const handleExportPDF = () => { setTimeout(() => window.print(), 100); };
-  const handleAIGenerate = async (prompt: string) => generateMindMapStructure(prompt, nodesRef.current, edgesRef.current, language);
 
   if (!isLoaded) return <div className="w-full h-screen flex items-center justify-center bg-canvas text-secondary">Loading Workspace...</div>;
 
@@ -417,7 +396,7 @@ export const GraphEditor: React.FC = () => {
       <div className="absolute top-6 right-6 z-50 flex items-center gap-2 no-print">
         <div className="flex bg-surface rounded-lg p-1 shadow-md border border-border pointer-events-auto">
             {showLofi && <div id="tour-lofi" className="lofi-menu">
-                <LofiMenu settings={lofiSettings} onUpdate={(s) => { setLofiSettings(s); if (isTourOpen && tourStepIndex === 9) handleLofiMenuOpen(); }} onMenuOpen={handleLofiMenuOpen} t={t} />
+                <LofiMenu settings={lofiSettings} onUpdate={(s) => { setLofiSettings(s); if (isTourOpen && tourStepIndex === 8) handleLofiMenuOpen(); }} onMenuOpen={handleLofiMenuOpen} t={t} />
             </div>}
             {showLofi && <div className="w-px bg-border mx-1 my-1"></div>}
             <button onClick={() => { const l = ['en', 'pt', 'es'] as const; changeLanguage(l[(l.indexOf(language) + 1) % l.length]); }} className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-secondary hover:bg-surface-hover hover:text-primary transition-all uppercase"><Globe size={16} /> {language}</button>
@@ -445,15 +424,23 @@ export const GraphEditor: React.FC = () => {
         />
       )}
 
-      <div className="ai-assistant no-print">
-        <AIAssistant onGenerate={handleAIGenerate} isProcessing={isAIProcessing} onApplyOption={handleApplyAIOption} t={t} isGlowing={postTourGlow} onStopGlow={() => setPostTourGlow(false)} />
-      </div>
-
       {contextMenu && <><div className="absolute inset-0 z-40 context-menu" onMouseDown={(e) => { e.stopPropagation(); setContextMenu(null); }} /><ContextMenu t={t} position={{x:contextMenu.x, y:contextMenu.y}} mode={mode} onClose={()=>setContextMenu(null)} type={contextMenu.type} onDeleteNode={()=>{if(contextMenu.nodeId) removeNodes([contextMenu.nodeId])}} onEditNode={()=>{if(contextMenu.nodeId) setEditingNode(contextMenu.nodeId)}} onAddNode={(t, l) => addNode({id: generateId(), type:t, label:l, position:contextMenu.worldPos, width:256, height:100, inputs:0, outputs:0})} onColorChange={(color) => { if(contextMenu.nodeId) updateNodeData(contextMenu.nodeId, { color }); }} /></>}
       
       {editingNode && <div className="modal-overlay"><EditNodeModal t={t} node={nodes.find(n=>n.id===editingNode)!} isOpen={!!editingNode} onClose={()=>setEditingNode(null)} onSave={(id, l, t, d, c) => { const def = BLOCK_REGISTRY[t]; updateNodeData(id, { label: l, type: t, data: d, color: c, inputs: def?.connectors.left, outputs: def?.connectors.right }); }} /></div>}
       
       <GraphControls currentTheme={currentTheme} changeTheme={changeTheme} showLofi={showLofi} toggleLofi={() => setShowLofi(prev => !prev)} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndoClick} onRedo={handleRedoClick} onZoomIn={()=>zoom(0.1)} onZoomOut={()=>zoom(-0.1)} onResetView={reset} onAutoLayout={handleAutoLayoutClick} onExportPDF={handleExportPDF} onUpload={handleUpload} onDownload={handleDownload} currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} currentLanguage={language} onLanguageChange={changeLanguage} t={t} />
+
+      {/* AI ASSISTANT OVERLAY - Now receives nodes/language for manual prompt construction */}
+      <AIAssistant 
+        onGenerate={generatePlan} 
+        isProcessing={isGenerating} 
+        onApplyOption={applyPlan} 
+        t={t}
+        isGlowing={isTourOpen && tourStepIndex === 9}
+        onStopGlow={() => { if(isTourOpen) handleTourComplete(); }}
+        nodes={nodes}
+        currentLanguage={language}
+      />
 
       <div className="tour-overlay no-print">
         <OnboardingTour steps={tourSteps} isOpen={isTourOpen} currentStepIndex={tourStepIndex} onStepChange={setTourStepIndex} onComplete={handleTourComplete} onSkip={handleTourSkip} t={t} currentLanguage={language} onLanguageChange={changeLanguage} />
