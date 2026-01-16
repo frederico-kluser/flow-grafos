@@ -1,0 +1,522 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowgraph.app/schema/flowproject.json",
+  "title": "FlowProject",
+  "description": "Schema para validação de arquivos JSON do FlowGraph - Editor de Mapas Mentais",
+  "type": "object",
+  "required": ["id", "version", "metadata", "mode", "viewport", "nodes", "edges"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Referência ao JSON Schema (opcional, para autocomplete em editores)"
+    },
+    "id": {
+      "type": "string",
+      "description": "Identificador único do projeto",
+      "minLength": 1,
+      "examples": ["x9js2k1", "meu-projeto-001"]
+    },
+    "version": {
+      "type": "string",
+      "description": "Versão do formato do arquivo",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "examples": ["1.0.0"],
+      "default": "1.0.0"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "mode": {
+      "type": "string",
+      "description": "Modo do editor (atualmente apenas 'mindmap' é suportado)",
+      "enum": ["mindmap"],
+      "default": "mindmap"
+    },
+    "viewport": {
+      "$ref": "#/$defs/ViewportTransform"
+    },
+    "nodes": {
+      "type": "array",
+      "description": "Lista de nós (cartões) do mapa mental",
+      "items": {
+        "$ref": "#/$defs/NodeData"
+      },
+      "default": []
+    },
+    "edges": {
+      "type": "array",
+      "description": "Lista de conexões entre nós",
+      "items": {
+        "$ref": "#/$defs/EdgeData"
+      },
+      "default": []
+    },
+    "config": {
+      "$ref": "#/$defs/ProjectConfig"
+    }
+  },
+  "$defs": {
+    "Metadata": {
+      "type": "object",
+      "description": "Metadados do projeto",
+      "required": ["name", "createdAt", "lastModified"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nome exibido do projeto",
+          "minLength": 1,
+          "maxLength": 200,
+          "examples": ["Meu Mapa Mental", "Planejamento 2024"]
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp Unix em milissegundos da criação",
+          "minimum": 0,
+          "examples": [1705420800000]
+        },
+        "lastModified": {
+          "type": "number",
+          "description": "Timestamp Unix em milissegundos da última modificação",
+          "minimum": 0,
+          "examples": [1705420800000]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ViewportTransform": {
+      "type": "object",
+      "description": "Estado da câmera/viewport do canvas",
+      "required": ["x", "y", "zoom"],
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "Posição X do viewport (offset horizontal)",
+          "examples": [500, 0, 1000]
+        },
+        "y": {
+          "type": "number",
+          "description": "Posição Y do viewport (offset vertical)",
+          "examples": [300, 0, 500]
+        },
+        "zoom": {
+          "type": "number",
+          "description": "Nível de zoom (1 = 100%, 0.5 = 50%, 2 = 200%)",
+          "minimum": 0.1,
+          "maximum": 5,
+          "default": 1,
+          "examples": [1, 0.8, 1.5]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Position": {
+      "type": "object",
+      "description": "Coordenada 2D no canvas",
+      "required": ["x", "y"],
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "Coordenada X"
+        },
+        "y": {
+          "type": "number",
+          "description": "Coordenada Y"
+        }
+      },
+      "additionalProperties": false
+    },
+    "HandleSide": {
+      "type": "string",
+      "description": "Lado do nó onde o conector está posicionado",
+      "enum": ["top", "bottom", "left", "right"]
+    },
+    "NodeStatus": {
+      "type": "string",
+      "description": "Estado de execução do nó",
+      "enum": ["idle", "running", "success", "error"],
+      "default": "idle"
+    },
+    "NodeShape": {
+      "type": "string",
+      "description": "Forma visual do nó",
+      "enum": [
+        "standard",
+        "square",
+        "pill",
+        "soft",
+        "message",
+        "window",
+        "leaf_r",
+        "leaf_l",
+        "tech",
+        "bracket"
+      ],
+      "default": "standard"
+    },
+    "ConnectorConfig": {
+      "type": "object",
+      "description": "Configuração de conectores por lado do nó",
+      "properties": {
+        "top": {
+          "type": "integer",
+          "description": "Número de conectores no topo",
+          "minimum": 0,
+          "default": 1
+        },
+        "bottom": {
+          "type": "integer",
+          "description": "Número de conectores na base",
+          "minimum": 0,
+          "default": 1
+        },
+        "left": {
+          "type": "integer",
+          "description": "Número de conectores à esquerda",
+          "minimum": 0,
+          "default": 1
+        },
+        "right": {
+          "type": "integer",
+          "description": "Número de conectores à direita",
+          "minimum": 0,
+          "default": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "ChecklistItem": {
+      "type": "object",
+      "description": "Item de uma lista de tarefas dentro de um nó",
+      "required": ["id", "text", "completed"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único do item",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "description": "Texto do item da tarefa"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Se a tarefa foi concluída",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "NodeBadges": {
+      "type": "object",
+      "description": "Indicadores visuais no nó",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "description": "Número exibido no badge",
+          "minimum": 0
+        },
+        "warning": {
+          "type": "boolean",
+          "description": "Exibe indicador de alerta amarelo",
+          "default": false
+        },
+        "error": {
+          "type": "boolean",
+          "description": "Exibe indicador de erro vermelho",
+          "default": false
+        },
+        "errorMessage": {
+          "type": "string",
+          "description": "Mensagem de erro exibida no tooltip"
+        }
+      },
+      "additionalProperties": false
+    },
+    "NodeExtraData": {
+      "type": "object",
+      "description": "Dados adicionais do nó (descrição, forma, checklist, etc.)",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Descrição do nó em formato Markdown (GFM suportado)",
+          "examples": ["# Título\n\nTexto com **negrito** e *itálico*."]
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL de uma imagem para exibir no nó",
+          "format": "uri",
+          "examples": ["https://example.com/imagem.png"]
+        },
+        "shape": {
+          "$ref": "#/$defs/NodeShape"
+        },
+        "checklist": {
+          "type": "array",
+          "description": "Lista de tarefas/checkbox dentro do nó",
+          "items": {
+            "$ref": "#/$defs/ChecklistItem"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "NodeData": {
+      "type": "object",
+      "description": "Definição de um nó (cartão) do mapa mental",
+      "required": ["id", "type", "label", "position", "width", "height", "inputs", "outputs"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único do nó (deve ser único no projeto)",
+          "minLength": 1,
+          "examples": ["root", "node-1", "x9js2k1"]
+        },
+        "type": {
+          "type": "string",
+          "description": "Tipo do nó (use 'mindmap_node' para mapas mentais)",
+          "default": "mindmap_node",
+          "examples": ["mindmap_node"]
+        },
+        "label": {
+          "type": "string",
+          "description": "Texto principal exibido no nó",
+          "examples": ["Ideia Central", "Subtópico 1"]
+        },
+        "position": {
+          "$ref": "#/$defs/Position",
+          "description": "Posição do nó no canvas (canto superior esquerdo)"
+        },
+        "width": {
+          "type": "number",
+          "description": "Largura do nó em pixels",
+          "minimum": 50,
+          "maximum": 1000,
+          "default": 256,
+          "examples": [256, 200, 300]
+        },
+        "height": {
+          "type": "number",
+          "description": "Altura do nó em pixels",
+          "minimum": 30,
+          "maximum": 1000,
+          "default": 100,
+          "examples": [100, 80, 150]
+        },
+        "inputs": {
+          "type": "integer",
+          "description": "Número de entradas (campo legado, use 0)",
+          "minimum": 0,
+          "default": 0
+        },
+        "outputs": {
+          "type": "integer",
+          "description": "Número de saídas (campo legado, use 0)",
+          "minimum": 0,
+          "default": 0
+        },
+        "handles": {
+          "$ref": "#/$defs/ConnectorConfig",
+          "description": "Configuração de conectores por lado"
+        },
+        "color": {
+          "type": "string",
+          "description": "Cor do cabeçalho do nó em formato hexadecimal",
+          "pattern": "^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+          "default": "#6366f1",
+          "examples": ["#6366f1", "#22c55e", "#ef4444", "#3b82f6"]
+        },
+        "data": {
+          "$ref": "#/$defs/NodeExtraData",
+          "description": "Dados extras: descrição, forma, checklist, imagem"
+        },
+        "status": {
+          "$ref": "#/$defs/NodeStatus",
+          "description": "Estado visual do nó"
+        },
+        "executionTime": {
+          "type": "string",
+          "description": "Tempo de execução exibido (formato livre)",
+          "examples": ["1.2s", "500ms"]
+        },
+        "badges": {
+          "$ref": "#/$defs/NodeBadges",
+          "description": "Indicadores visuais (contadores, alertas, erros)"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EdgeData": {
+      "type": "object",
+      "description": "Definição de uma conexão (linha) entre dois nós",
+      "required": ["id", "source", "sourceHandle", "target", "targetHandle"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único da conexão (deve ser único no projeto)",
+          "minLength": 1,
+          "examples": ["edge-1", "e-root-filho1"]
+        },
+        "source": {
+          "type": "string",
+          "description": "ID do nó de origem da conexão",
+          "minLength": 1
+        },
+        "sourceHandle": {
+          "type": "integer",
+          "description": "Índice do conector no nó de origem (geralmente 0)",
+          "minimum": 0,
+          "default": 0
+        },
+        "sourceHandleSide": {
+          "$ref": "#/$defs/HandleSide",
+          "description": "Lado do nó de origem onde a conexão sai"
+        },
+        "target": {
+          "type": "string",
+          "description": "ID do nó de destino da conexão",
+          "minLength": 1
+        },
+        "targetHandle": {
+          "type": "integer",
+          "description": "Índice do conector no nó de destino (geralmente 0)",
+          "minimum": 0,
+          "default": 0
+        },
+        "targetHandleSide": {
+          "$ref": "#/$defs/HandleSide",
+          "description": "Lado do nó de destino onde a conexão entra"
+        },
+        "color": {
+          "type": "string",
+          "description": "Cor da linha de conexão em formato hexadecimal",
+          "pattern": "^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+          "examples": ["#6366f1", "#22c55e"]
+        },
+        "collapsed": {
+          "type": "boolean",
+          "description": "Se true, oculta o nó de destino e toda sua subárvore",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "ProjectConfig": {
+      "type": "object",
+      "description": "Configurações opcionais do projeto",
+      "properties": {
+        "backgroundColor": {
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "Cor de fundo do canvas em formato hexadecimal",
+              "pattern": "^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$"
+            },
+            {
+              "type": "null",
+              "description": "Usar cor de fundo padrão do tema"
+            }
+          ],
+          "examples": ["#1a1a2e", "#0f172a", null]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "examples": [
+    {
+      "id": "exemplo-minimo",
+      "version": "1.0.0",
+      "metadata": {
+        "name": "Exemplo Mínimo",
+        "createdAt": 1705420800000,
+        "lastModified": 1705420800000
+      },
+      "mode": "mindmap",
+      "viewport": {
+        "x": 500,
+        "y": 300,
+        "zoom": 1
+      },
+      "nodes": [
+        {
+          "id": "root",
+          "type": "mindmap_node",
+          "label": "Ideia Central",
+          "position": { "x": 0, "y": 0 },
+          "width": 256,
+          "height": 100,
+          "inputs": 0,
+          "outputs": 0,
+          "color": "#6366f1"
+        }
+      ],
+      "edges": []
+    },
+    {
+      "id": "exemplo-completo",
+      "version": "1.0.0",
+      "metadata": {
+        "name": "Exemplo Completo",
+        "createdAt": 1705420800000,
+        "lastModified": 1705420800000
+      },
+      "mode": "mindmap",
+      "viewport": {
+        "x": 600,
+        "y": 400,
+        "zoom": 1
+      },
+      "config": {
+        "backgroundColor": "#1a1a2e"
+      },
+      "nodes": [
+        {
+          "id": "root",
+          "type": "mindmap_node",
+          "label": "Projeto Principal",
+          "position": { "x": 0, "y": 0 },
+          "width": 280,
+          "height": 120,
+          "inputs": 0,
+          "outputs": 0,
+          "color": "#6366f1",
+          "handles": { "top": 1, "bottom": 1, "left": 1, "right": 1 },
+          "data": {
+            "shape": "pill",
+            "description": "# Descrição\n\nEste é o nó principal."
+          }
+        },
+        {
+          "id": "filho1",
+          "type": "mindmap_node",
+          "label": "Subtópico com Checklist",
+          "position": { "x": 350, "y": -50 },
+          "width": 256,
+          "height": 150,
+          "inputs": 0,
+          "outputs": 0,
+          "color": "#22c55e",
+          "data": {
+            "shape": "standard",
+            "checklist": [
+              { "id": "t1", "text": "Tarefa 1", "completed": true },
+              { "id": "t2", "text": "Tarefa 2", "completed": false }
+            ]
+          },
+          "badges": { "count": 2 }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "root",
+          "sourceHandle": 0,
+          "sourceHandleSide": "right",
+          "target": "filho1",
+          "targetHandle": 0,
+          "targetHandleSide": "left"
+        }
+      ]
+    }
+  ]
+}
