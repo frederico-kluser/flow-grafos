@@ -91,8 +91,8 @@ export const GraphEditor: React.FC = () => {
   });
 
   // --- AI HOOK ---
-  const { generatePlan, applyPlan, isGenerating, generationError, clearError } = useAIGeneration({
-    nodes, edges, setGraph, setTransform, language
+  const { generatePlan, applyPlan, applyModifications, isGenerating, generationError, clearError } = useAIGeneration({
+    nodes, edges, setGraph, updateNodeData, setTransform, language
   });
 
   // --- PERSISTENCE HOOK ---
@@ -435,6 +435,7 @@ export const GraphEditor: React.FC = () => {
         onGenerate={generatePlan}
         isProcessing={isGenerating}
         onApplyOption={applyPlan}
+        onApplyModifications={applyModifications}
         t={t}
         isGlowing={isTourOpen && tourStepIndex === 9}
         onStopGlow={() => { if(isTourOpen) handleTourComplete(); }}

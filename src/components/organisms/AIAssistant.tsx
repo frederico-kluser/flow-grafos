@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, Send, Loader2, Mic, MicOff, BrainCircuit, X, Lightbulb, CheckCircle2, FileText, UploadCloud, FileJson, AlertTriangle, CreditCard, ExternalLink, RefreshCw } from 'lucide-react';
-import { AIInteractiveResponse, AIPlanOption, hasAPIKey, constructMindMapPrompt, removeKey } from '../../features/ai/gemini';
+import { AIInteractiveResponse, AIPlanOption, AIModification, hasAPIKey, constructMindMapPrompt, removeKey } from '../../features/ai/gemini';
 import { generateId } from '../../shared/utils/id-generator';
 import { AIManualBridge } from './AIManualBridge';
 import { APIKeyModal } from './APIKeyModal';
@@ -12,6 +12,7 @@ interface AIAssistantProps {
   onGenerate: (prompt: string) => Promise<AIInteractiveResponse | null>;
   isProcessing: boolean;
   onApplyOption: (option: AIPlanOption) => Promise<AIInteractiveResponse | null>;
+  onApplyModifications?: (modifications: AIModification[]) => void;
   t: (key: any) => string;
   isGlowing?: boolean;
   onStopGlow?: () => void;
@@ -87,6 +88,7 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   onGenerate,
   isProcessing,
   onApplyOption,
+  onApplyModifications,
   t,
   isGlowing,
   onStopGlow,
@@ -220,15 +222,25 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   };
 
   const triggerGeneration = async (finalPrompt: string) => {
-    setAiState(null); 
-    setIsModalOpen(true);
+    setAiState(null);
     const response = await onGenerate(finalPrompt);
-    if (response) { 
-        setAiState(response); 
-        setPrompt(''); 
-        setAttachedFiles([]); 
-    } else { 
-        setIsModalOpen(false); 
+    if (response) {
+        // Check if this is a modification response
+        if (response.isModification && response.modifications && onApplyModifications) {
+            // Apply modifications directly without showing preview modal
+            onApplyModifications(response.modifications);
+            setPrompt('');
+            setAttachedFiles([]);
+            // Don't open modal for modifications
+        } else {
+            // Normal generation - show preview modal
+            setIsModalOpen(true);
+            setAiState(response);
+            setPrompt('');
+            setAttachedFiles([]);
+        }
+    } else {
+        setIsModalOpen(false);
     }
   };
 

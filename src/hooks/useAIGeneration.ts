@@ -1,6 +1,14 @@
 
 import { useState } from 'react';
-import { generateMindMapStructure, AIInteractiveResponse, AIPlanOption, GeminiBillingError } from '../features/ai/gemini';
+import {
+  generateMindMapStructure,
+  generateNodeModifications,
+  isModificationCommand,
+  AIInteractiveResponse,
+  AIPlanOption,
+  AIModificationResponse,
+  GeminiBillingError
+} from '../features/ai/gemini';
 import { NodeData, EdgeData } from '../features/graph/types';
 import { calculateAutoLayout } from '../features/graph/utils/auto-layout';
 import { ViewportTransform } from '../shared/types/common';
@@ -11,6 +19,7 @@ interface UseAIGenerationProps {
   nodes: NodeData[];
   edges: EdgeData[];
   setGraph: (nodes: NodeData[], edges: EdgeData[]) => void;
+  updateNodeData: (id: string, updates: Partial<NodeData>) => void;
   setTransform: (transform: ViewportTransform) => void;
   language: string;
 }
@@ -19,6 +28,7 @@ export const useAIGeneration = ({
   nodes,
   edges,
   setGraph,
+  updateNodeData,
   setTransform,
   language
 }: UseAIGenerationProps) => {
@@ -30,7 +40,24 @@ export const useAIGeneration = ({
   const generatePlan = async (prompt: string): Promise<AIInteractiveResponse | null> => {
     setIsGenerating(true);
     setGenerationError(null);
+
     try {
+      // Check if this is a modification command
+      if (isModificationCommand(prompt) && nodes.length > 0) {
+        const modResponse = await generateNodeModifications(prompt, nodes, language);
+        setIsGenerating(false);
+
+        // Return as AIInteractiveResponse with modification flag
+        return {
+          question: modResponse.reasoning,
+          options: [],
+          isFinal: true,
+          isModification: true,
+          modifications: modResponse.modifications
+        };
+      }
+
+      // Otherwise, generate new mind map structure
       const response = await generateMindMapStructure(prompt, nodes, edges, language);
       setIsGenerating(false);
       return response;
@@ -45,6 +72,30 @@ export const useAIGeneration = ({
       }
       return null;
     }
+  };
+
+  const applyModifications = (modifications: AIInteractiveResponse['modifications']) => {
+    if (!modifications) return;
+
+    // Apply each modification to the corresponding node
+    modifications.forEach(mod => {
+      const updates: Partial<NodeData> = {};
+
+      if (mod.color) {
+        updates.color = mod.color;
+      }
+
+      if (mod.shape) {
+        updates.data = {
+          ...nodes.find(n => n.id === mod.nodeId)?.data,
+          shape: mod.shape
+        };
+      }
+
+      if (Object.keys(updates).length > 0) {
+        updateNodeData(mod.nodeId, updates);
+      }
+    });
   };
 
   const applyPlan = async (option: AIPlanOption) => {
@@ -120,5 +171,5 @@ export const useAIGeneration = ({
     return null; 
   };
 
-  return { generatePlan, applyPlan, isGenerating, generationError, clearError };
+  return { generatePlan, applyPlan, applyModifications, isGenerating, generationError, clearError };
 };
