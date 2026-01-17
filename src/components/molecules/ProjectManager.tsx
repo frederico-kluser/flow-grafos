@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronDown, Plus, FolderOpen, Trash2, AlertTriangle, Pencil } from 'lucide-react';
+import { ChevronDown, Plus, FolderOpen, Trash2, AlertTriangle, Pencil, Upload, Download } from 'lucide-react';
 import { ProjectMetadata } from '../../shared/utils/persistence';
 
 interface ProjectManagerProps {
@@ -10,6 +10,8 @@ interface ProjectManagerProps {
   onRequestNewProject: () => void;
   onRenameProject: () => void;
   onDeleteProject: (id: string) => void;
+  onUpload: (file: File) => void;
+  onDownload: () => void;
   isSaving: boolean;
 }
 
@@ -21,10 +23,19 @@ export const ProjectManager: React.FC<ProjectManagerProps> = ({
   onRequestNewProject,
   onRenameProject,
   onDeleteProject,
+  onUpload,
+  onDownload,
   isSaving
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) onUpload(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -67,6 +78,25 @@ export const ProjectManager: React.FC<ProjectManagerProps> = ({
         </div>
         <ChevronDown size={14} className={`text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
+
+      {/* Upload/Download Buttons */}
+      <div className="flex items-center gap-1 bg-white dark:bg-[#282a36] rounded-lg shadow-md border border-gray-200 dark:border-[#44475a] p-1">
+        <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept=".json" />
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          className="p-2 rounded-md text-gray-500 dark:text-[#6272a4] hover:text-[#bd93f9] hover:bg-[#bd93f9]/10 transition-all"
+          title="Upload Project"
+        >
+          <Upload size={16} />
+        </button>
+        <button
+          onClick={onDownload}
+          className="p-2 rounded-md text-gray-500 dark:text-[#6272a4] hover:text-green-500 hover:bg-green-500/10 transition-all"
+          title="Download Project"
+        >
+          <Download size={16} />
+        </button>
+      </div>
 
       {/* Save Indicator */}
       {isSaving && (

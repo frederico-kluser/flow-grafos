@@ -388,7 +388,7 @@ export const GraphEditor: React.FC = () => {
       <GraphToolbar />
 
       <div className="project-manager no-print">
-        <ProjectManager currentProjectId={currentProjectId} currentProjectName={currentProjectName} projects={projectsList} onSelectProject={handleSelectProject} onRequestNewProject={() => setNameModal({ isOpen: true, type: 'create' })} onRenameProject={() => setNameModal({ isOpen: true, type: 'rename' })} onDeleteProject={handleDeleteProject} isSaving={isSaving} />
+        <ProjectManager currentProjectId={currentProjectId} currentProjectName={currentProjectName} projects={projectsList} onSelectProject={handleSelectProject} onRequestNewProject={() => setNameModal({ isOpen: true, type: 'create' })} onRenameProject={() => setNameModal({ isOpen: true, type: 'rename' })} onDeleteProject={handleDeleteProject} onUpload={handleUpload} onDownload={handleDownload} isSaving={isSaving} />
       </div>
 
       <ProjectNameModal isOpen={nameModal.isOpen} type={nameModal.type} initialValue={nameModal.type === 'create' ? '' : currentProjectName} onClose={() => setNameModal({ ...nameModal, isOpen: false })} onConfirm={handleNameModalConfirm} t={t} />
@@ -428,7 +428,7 @@ export const GraphEditor: React.FC = () => {
       
       {editingNode && <div className="modal-overlay"><EditNodeModal t={t} node={nodes.find(n=>n.id===editingNode)!} isOpen={!!editingNode} onClose={()=>setEditingNode(null)} onSave={(id, l, t, d, c) => { const def = BLOCK_REGISTRY[t]; updateNodeData(id, { label: l, type: t, data: d, color: c, inputs: def?.connectors.left, outputs: def?.connectors.right }); }} /></div>}
       
-      <GraphControls currentTheme={currentTheme} changeTheme={changeTheme} showLofi={showLofi} toggleLofi={() => setShowLofi(prev => !prev)} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndoClick} onRedo={handleRedoClick} onZoomIn={()=>zoom(0.1)} onZoomOut={()=>zoom(-0.1)} onResetView={reset} onAutoLayout={handleAutoLayoutClick} onExportPDF={handleExportPDF} onUpload={handleUpload} onDownload={handleDownload} currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} currentLanguage={language} onLanguageChange={changeLanguage} t={t} />
+      <GraphControls currentTheme={currentTheme} changeTheme={changeTheme} showLofi={showLofi} toggleLofi={() => setShowLofi(prev => !prev)} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndoClick} onRedo={handleRedoClick} onZoomIn={()=>zoom(0.1)} onZoomOut={()=>zoom(-0.1)} onResetView={reset} onAutoLayout={handleAutoLayoutClick} onExportPDF={handleExportPDF} currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} currentLanguage={language} onLanguageChange={changeLanguage} t={t} />
 
       {/* AI ASSISTANT OVERLAY - Now receives nodes/language for manual prompt construction */}
       <AIAssistant
