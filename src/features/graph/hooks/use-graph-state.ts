@@ -158,8 +158,8 @@ export const useGraphState = () => {
     clearHistory();
   }, [clearHistory]);
 
-  return { 
-    nodes, edges, addNode, removeNodes, updateNodes, updateNodeData, updateEdgeData, toggleEdgeCollapse, setGraph,
-    addEdge, removeEdge, loadGraph, undo: performUndo, redo: performRedo, pushSnapshot, canUndo, canRedo 
+  return {
+    nodes, edges, setEdges, addNode, removeNodes, updateNodes, updateNodeData, updateEdgeData, toggleEdgeCollapse, setGraph,
+    addEdge, removeEdge, loadGraph, undo: performUndo, redo: performRedo, pushSnapshot, canUndo, canRedo
   };
 };

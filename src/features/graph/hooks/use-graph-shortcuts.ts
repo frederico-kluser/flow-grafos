@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { NodeData, EdgeData } from '../types';
 import { generateId } from '../../../shared/utils/id-generator';
 import { findSmartPosition } from '../layout/mindmap-algorithm';
+
+const CLIPBOARD_KEY = 'flow-grafos-clipboard';
 
 interface UseGraphShortcutsProps {
   nodes: NodeData[];
@@ -13,6 +15,8 @@ interface UseGraphShortcutsProps {
   addNode: (node: NodeData) => void;
   addEdge: (draft: any, targetId: string, targetIdx: number, targetSide?: any) => void;
   updateNodes: (updater: (nodes: NodeData[]) => NodeData[]) => void;
+  setEdges?: (updater: (edges: EdgeData[]) => EdgeData[]) => void;
+  pushSnapshot?: () => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -35,6 +39,8 @@ export const useGraphShortcuts = ({
   addNode,
   addEdge,
   updateNodes,
+  setEdges,
+  pushSnapshot,
   undo,
   redo,
   canUndo,
@@ -150,6 +156,103 @@ export const useGraphShortcuts = ({
         return;
       }
 
+      // --- COPY / PASTE SHORTCUTS ---
+
+      // COPY (Ctrl+C / Cmd+C)
+      if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
+        if (selectedNodeIds.size > 0) {
+          e.preventDefault();
+
+          // Get selected nodes data
+          const selectedNodes = nodes.filter(n => selectedNodeIds.has(n.id));
+
+          // Get edges between selected nodes
+          const selectedEdges = edges.filter(edge =>
+            selectedNodeIds.has(edge.source) && selectedNodeIds.has(edge.target)
+          );
+
+          // Store in localStorage (more reliable than clipboard for complex objects)
+          const clipboardData = {
+            nodes: selectedNodes,
+            edges: selectedEdges,
+            timestamp: Date.now()
+          };
+
+          localStorage.setItem(CLIPBOARD_KEY, JSON.stringify(clipboardData));
+        }
+        return;
+      }
+
+      // PASTE (Ctrl+V / Cmd+V)
+      if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
+        e.preventDefault();
+
+        const clipboardRaw = localStorage.getItem(CLIPBOARD_KEY);
+        if (!clipboardRaw) return;
+
+        try {
+          const clipboardData = JSON.parse(clipboardRaw);
+          const { nodes: copiedNodes, edges: copiedEdges } = clipboardData as {
+            nodes: NodeData[],
+            edges: EdgeData[]
+          };
+
+          if (!copiedNodes || copiedNodes.length === 0) return;
+
+          // Take snapshot before paste for undo support
+          if (pushSnapshot) pushSnapshot();
+
+          // Create a map from old IDs to new IDs
+          const idMap = new Map<string, string>();
+          copiedNodes.forEach(node => {
+            idMap.set(node.id, generateId());
+          });
+
+          // Calculate offset for pasted nodes
+          const offset = 50;
+
+          // Create new nodes with new IDs and offset positions
+          const newNodes: NodeData[] = copiedNodes.map(node => ({
+            ...node,
+            id: idMap.get(node.id)!,
+            position: {
+              x: node.position.x + offset,
+              y: node.position.y + offset
+            }
+          }));
+
+          // Create new edges with updated IDs
+          const newEdges: EdgeData[] = copiedEdges.map(edge => ({
+            ...edge,
+            id: generateId(),
+            source: idMap.get(edge.source)!,
+            target: idMap.get(edge.target)!
+          }));
+
+          // Add all new nodes at once using updateNodes
+          updateNodes(prev => [...prev, ...newNodes]);
+
+          // Add all new edges at once if setEdges is available
+          if (setEdges && newEdges.length > 0) {
+            setEdges(prev => [...prev, ...newEdges]);
+          }
+
+          // Select the newly pasted nodes
+          setSelectedNodeIds(new Set(newNodes.map(n => n.id)));
+
+          // Update clipboard with new positions for sequential paste
+          const updatedClipboardData = {
+            nodes: newNodes,
+            edges: newEdges,
+            timestamp: Date.now()
+          };
+          localStorage.setItem(CLIPBOARD_KEY, JSON.stringify(updatedClipboardData));
+        } catch (err) {
+          console.error('Failed to paste nodes:', err);
+        }
+        return;
+      }
+
       // --- STANDARD SHORTCUTS ---
 
       // 4. Delete / Backspace
@@ -187,8 +290,8 @@ export const useGraphShortcuts = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    nodes, edges, selectedNodeIds, selectedEdgeId, 
-    removeNodes, removeEdge, addNode, addEdge, updateNodes, 
+    nodes, edges, selectedNodeIds, selectedEdgeId,
+    removeNodes, removeEdge, addNode, addEdge, updateNodes, setEdges, pushSnapshot,
     canUndo, undo, canRedo, redo, clearSelection, setSelectedNodeIds
   ]);
 };
