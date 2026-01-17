@@ -1,11 +1,12 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, Send, Loader2, Mic, MicOff, BrainCircuit, X, Lightbulb, CheckCircle2, FileText, UploadCloud, FileJson } from 'lucide-react';
-import { AIInteractiveResponse, AIPlanOption, hasAPIKey, constructMindMapPrompt } from '../../features/ai/gemini';
+import { Sparkles, Send, Loader2, Mic, MicOff, BrainCircuit, X, Lightbulb, CheckCircle2, FileText, UploadCloud, FileJson, AlertTriangle, CreditCard, ExternalLink, RefreshCw } from 'lucide-react';
+import { AIInteractiveResponse, AIPlanOption, hasAPIKey, constructMindMapPrompt, removeKey } from '../../features/ai/gemini';
 import { generateId } from '../../shared/utils/id-generator';
 import { AIManualBridge } from './AIManualBridge';
 import { APIKeyModal } from './APIKeyModal';
 import { NodeData, EdgeData } from '../../features/graph/types';
+import { AIGenerationError } from '../../hooks/useAIGeneration';
 
 interface AIAssistantProps {
   onGenerate: (prompt: string) => Promise<AIInteractiveResponse | null>;
@@ -17,6 +18,9 @@ interface AIAssistantProps {
   // Context for Manual Prompt Construction
   nodes: NodeData[];
   currentLanguage: string;
+  // Error handling
+  generationError: AIGenerationError;
+  onClearError: () => void;
 }
 
 interface AttachedFile {
@@ -85,7 +89,9 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   isGlowing,
   onStopGlow,
   nodes,
-  currentLanguage
+  currentLanguage,
+  generationError,
+  onClearError
 }) => {
   const [prompt, setPrompt] = useState('');
   const [isListening, setIsListening] = useState(false);
@@ -275,6 +281,99 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
     <>
       {isKeyModalOpen && <APIKeyModal onSuccess={handleKeySuccess} onManualMode={openManualMode} onClose={() => setIsKeyModalOpen(false)} t={t} />}
       {isManualMode && <AIManualBridge promptToCopy={manualPromptString} onSuccess={handleManualSuccess} onClose={() => setIsManualMode(false)} t={t} />}
+
+      {/* Billing Error Modal - The Fun One */}
+      {generationError === 'billing' && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-md animate-in fade-in duration-300" onClick={onClearError} />
+          <div className="relative w-full max-w-lg bg-white/95 dark:bg-[#282a36]/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-[#ff5555]/30 p-8 flex flex-col gap-6 animate-in zoom-in-95 fade-in duration-300 slide-in-from-bottom-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-gradient-to-br from-[#ff5555] to-[#ff79c6] rounded-2xl text-white shadow-lg animate-pulse">
+                  <CreditCard size={32} />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-gray-900 dark:text-[#f8f8f2]">Oops! Sua Key Expirou</h3>
+                  <p className="text-sm text-gray-500 dark:text-[#6272a4]">Houston, we have a billing problem</p>
+                </div>
+              </div>
+              <button onClick={onClearError} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-[#44475a] text-gray-400 dark:text-[#6272a4] transition-colors">
+                <X size={24} />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-4">
+              <div className="bg-[#ff5555]/10 p-5 rounded-2xl border border-[#ff5555]/30">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="text-[#ff5555] mt-0.5 flex-shrink-0" size={20} />
+                  <div className="space-y-2">
+                    <p className="text-gray-800 dark:text-[#f8f8f2] leading-relaxed">
+                      Parece que sua API Key do Gemini decidiu tirar ferias! Ela pode ter:
+                    </p>
+                    <ul className="text-sm text-gray-600 dark:text-[#f8f8f2]/80 list-disc list-inside space-y-1">
+                      <li>Excedido a cota gratuita (muito popular essa AI, ne?)</li>
+                      <li>Expirado como leite fora da geladeira</li>
+                      <li>Problemas de billing (o Google quer uns trocados)</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-[#50fa7b]/10 p-5 rounded-2xl border border-[#50fa7b]/30">
+                <h4 className="text-sm font-bold text-[#50fa7b] uppercase tracking-wide mb-3 flex items-center gap-2">
+                  <Sparkles size={16} />
+                  Como Resolver (e facil!)
+                </h4>
+                <ol className="text-sm text-gray-700 dark:text-[#f8f8f2]/90 space-y-2 list-decimal list-inside">
+                  <li>Acesse o <strong>Google AI Studio</strong> (link abaixo)</li>
+                  <li>Faca login com sua conta Google</li>
+                  <li>Clique em <strong>"Get API Key"</strong> ou <strong>"Create API Key"</strong></li>
+                  <li>Copie a nova key e cole aqui no app</li>
+                  <li>Pronto! Voce tem mais 1500 requests/dia de graca!</li>
+                </ol>
+              </div>
+
+              <a
+                href="https://aistudio.google.com/app/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-4 bg-gradient-to-r from-[#4285f4] to-[#34a853] hover:from-[#3b78e7] hover:to-[#2d9649] text-white rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-3 transition-all transform hover:scale-[1.02] active:scale-95"
+              >
+                <ExternalLink size={20} />
+                Ir para Google AI Studio
+              </a>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    removeKey();
+                    onClearError();
+                    setIsKeyModalOpen(true);
+                  }}
+                  className="flex-1 py-3 bg-gray-100 dark:bg-[#44475a] hover:bg-gray-200 dark:hover:bg-[#6272a4] text-gray-700 dark:text-[#f8f8f2] rounded-xl font-medium flex items-center justify-center gap-2 transition-all"
+                >
+                  <RefreshCw size={18} />
+                  Trocar API Key
+                </button>
+                <button
+                  onClick={() => {
+                    onClearError();
+                    openManualMode();
+                  }}
+                  className="flex-1 py-3 bg-[#bd93f9]/20 hover:bg-[#bd93f9]/30 text-[#bd93f9] rounded-xl font-medium flex items-center justify-center gap-2 transition-all"
+                >
+                  <FileJson size={18} />
+                  Usar Modo Manual
+                </button>
+              </div>
+
+              <p className="text-xs text-center text-gray-400 dark:text-[#6272a4]">
+                Dica: O tier gratuito do Gemini oferece 1500 requests/dia. Se precisar de mais, considere o plano pago.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Result Preview Modal */}
       {isModalOpen && !isManualMode && !isKeyModalOpen && (

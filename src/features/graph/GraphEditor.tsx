@@ -91,7 +91,7 @@ export const GraphEditor: React.FC = () => {
   });
 
   // --- AI HOOK ---
-  const { generatePlan, applyPlan, isGenerating } = useAIGeneration({
+  const { generatePlan, applyPlan, isGenerating, generationError, clearError } = useAIGeneration({
     nodes, edges, setGraph, setTransform, language
   });
 
@@ -431,15 +431,17 @@ export const GraphEditor: React.FC = () => {
       <GraphControls currentTheme={currentTheme} changeTheme={changeTheme} showLofi={showLofi} toggleLofi={() => setShowLofi(prev => !prev)} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndoClick} onRedo={handleRedoClick} onZoomIn={()=>zoom(0.1)} onZoomOut={()=>zoom(-0.1)} onResetView={reset} onAutoLayout={handleAutoLayoutClick} onExportPDF={handleExportPDF} onUpload={handleUpload} onDownload={handleDownload} currentBgColor={customBgColor} onBgColorChange={setCustomBgColor} currentLanguage={language} onLanguageChange={changeLanguage} t={t} />
 
       {/* AI ASSISTANT OVERLAY - Now receives nodes/language for manual prompt construction */}
-      <AIAssistant 
-        onGenerate={generatePlan} 
-        isProcessing={isGenerating} 
-        onApplyOption={applyPlan} 
+      <AIAssistant
+        onGenerate={generatePlan}
+        isProcessing={isGenerating}
+        onApplyOption={applyPlan}
         t={t}
         isGlowing={isTourOpen && tourStepIndex === 9}
         onStopGlow={() => { if(isTourOpen) handleTourComplete(); }}
         nodes={nodes}
         currentLanguage={language}
+        generationError={generationError}
+        onClearError={clearError}
       />
 
       <div className="tour-overlay no-print">
