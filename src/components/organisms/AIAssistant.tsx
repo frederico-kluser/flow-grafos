@@ -28,7 +28,9 @@ interface AttachedFile {
   content: string;
 }
 
-const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+const SpeechRecognition = typeof window !== 'undefined'
+  ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+  : null;
 
 // Helper to render floating particles
 const FloatingEmojis = () => {
@@ -145,23 +147,43 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({
   }, []);
 
   useEffect(() => {
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = currentLanguage === 'pt' ? 'pt-BR' : currentLanguage === 'es' ? 'es-ES' : 'en-US'; 
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        setPrompt(prev => prev + (prev ? ' ' : '') + transcript);
-        setIsListening(false);
-      };
-      recognition.onerror = (event: any) => {
-        console.error("Speech Error", event.error);
-        setIsListening(false);
-      };
-      recognition.onend = () => setIsListening(false);
-      recognitionRef.current = recognition;
+    if (!SpeechRecognition) return;
+
+    // Stop any existing recognition before creating a new one
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch (e) {
+        // Ignore errors when stopping
+      }
     }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = currentLanguage === 'pt' ? 'pt-BR' : currentLanguage === 'es' ? 'es-ES' : 'en-US';
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setPrompt(prev => prev + (prev ? ' ' : '') + transcript);
+      setIsListening(false);
+    };
+    recognition.onerror = (event: any) => {
+      console.error("Speech Error", event.error);
+      setIsListening(false);
+    };
+    recognition.onend = () => setIsListening(false);
+    recognitionRef.current = recognition;
+
+    // Cleanup function to stop recognition when component unmounts or language changes
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch (e) {
+          // Ignore errors when stopping
+        }
+      }
+    };
   }, [currentLanguage]);
 
   const toggleListening = () => {
