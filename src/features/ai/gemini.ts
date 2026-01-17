@@ -8,6 +8,65 @@ const IMAGE_MODEL_NAME = "gemini-2.5-flash-image";
 
 const LOCAL_STORAGE_KEY = 'gemini_api_key';
 
+// --- ERROR HANDLING ---
+
+export class GeminiBillingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GeminiBillingError';
+  }
+}
+
+export class GeminiAPIError extends Error {
+  public originalError: any;
+
+  constructor(message: string, originalError?: any) {
+    super(message);
+    this.name = 'GeminiAPIError';
+    this.originalError = originalError;
+  }
+}
+
+/**
+ * Detecta se o erro é relacionado a billing/quota da API do Gemini
+ */
+export const isBillingError = (error: any): boolean => {
+  if (!error) return false;
+
+  const errorString = String(error.message || error).toLowerCase();
+  const billingKeywords = [
+    'billing',
+    'quota',
+    'resource_exhausted',
+    'rate limit',
+    'exceeded',
+    '429',
+    'payment',
+    'insufficient',
+    'limit exceeded',
+    'free tier',
+    'api key not valid',
+    'invalid api key',
+    'permission denied',
+    'billing account',
+    'billing enabled'
+  ];
+
+  return billingKeywords.some(keyword => errorString.includes(keyword));
+};
+
+/**
+ * Processa erros da API Gemini e lança erro apropriado
+ */
+export const handleGeminiError = (error: any): never => {
+  if (isBillingError(error)) {
+    throw new GeminiBillingError(
+      'Parece que sua API Key do Gemini está com problemas de billing ou quota!'
+    );
+  }
+  throw new GeminiAPIError('Erro na API do Gemini', error);
+};
+
 export interface AIPlanOption {
   label: string;
   reasoning: string;
@@ -394,6 +453,6 @@ export const generateMindMapStructure = async (
 
   } catch (error) {
     console.error("Gemini AI Error:", error);
-    throw error;
+    handleGeminiError(error);
   }
 };

@@ -1,9 +1,11 @@
 
 import { useState } from 'react';
-import { generateMindMapStructure, AIInteractiveResponse, AIPlanOption } from '../features/ai/gemini';
+import { generateMindMapStructure, AIInteractiveResponse, AIPlanOption, GeminiBillingError } from '../features/ai/gemini';
 import { NodeData, EdgeData } from '../features/graph/types';
 import { calculateAutoLayout } from '../features/graph/utils/auto-layout';
 import { ViewportTransform } from '../shared/types/common';
+
+export type AIGenerationError = 'billing' | 'generic' | null;
 
 interface UseAIGenerationProps {
   nodes: NodeData[];
@@ -21,9 +23,13 @@ export const useAIGeneration = ({
   language
 }: UseAIGenerationProps) => {
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<AIGenerationError>(null);
+
+  const clearError = () => setGenerationError(null);
 
   const generatePlan = async (prompt: string): Promise<AIInteractiveResponse | null> => {
     setIsGenerating(true);
+    setGenerationError(null);
     try {
       const response = await generateMindMapStructure(prompt, nodes, edges, language);
       setIsGenerating(false);
@@ -31,6 +37,12 @@ export const useAIGeneration = ({
     } catch (error) {
       console.error("AI Generation failed:", error);
       setIsGenerating(false);
+
+      if (error instanceof GeminiBillingError) {
+        setGenerationError('billing');
+      } else {
+        setGenerationError('generic');
+      }
       return null;
     }
   };
@@ -108,5 +120,5 @@ export const useAIGeneration = ({
     return null; 
   };
 
-  return { generatePlan, applyPlan, isGenerating };
+  return { generatePlan, applyPlan, isGenerating, generationError, clearError };
 };
