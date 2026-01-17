@@ -47,9 +47,9 @@ export const GraphEditor: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   
   // --- STATE MANAGEMENT ---
-  const { 
-    nodes, edges, updateNodes, updateNodeData, addEdge, removeEdge, toggleEdgeCollapse, setGraph,
-    removeNodes, addNode, loadGraph, undo, redo, pushSnapshot, canUndo, canRedo 
+  const {
+    nodes, edges, setEdges, updateNodes, updateNodeData, addEdge, removeEdge, toggleEdgeCollapse, setGraph,
+    removeNodes, addNode, loadGraph, undo, redo, pushSnapshot, canUndo, canRedo
   } = useGraphState();
 
   const { transform, pan, zoom, reset, setTransform } = useViewport();
@@ -128,7 +128,7 @@ export const GraphEditor: React.FC = () => {
     nodes, edges,
     selectedNodeIds: interact.selectedNodeIds,
     selectedEdgeId: interact.selectedEdgeId,
-    removeNodes, removeEdge, addNode, addEdge, updateNodes, undo, redo, canUndo, canRedo,
+    removeNodes, removeEdge, addNode, addEdge, updateNodes, setEdges, pushSnapshot, undo, redo, canUndo, canRedo,
     clearSelection: () => {
         interact.setSelectedNodeIds(new Set());
         interact.setSelectedEdgeId(null);
