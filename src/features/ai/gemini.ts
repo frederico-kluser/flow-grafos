@@ -74,10 +74,24 @@ export interface AIPlanOption {
   edges: EdgeData[];
 }
 
+export interface AIModification {
+  nodeId: string;
+  color?: string;
+  shape?: string;
+  label?: string;
+}
+
+export interface AIModificationResponse {
+  reasoning: string;
+  modifications: AIModification[];
+}
+
 export interface AIInteractiveResponse {
   question: string;
-  options: AIPlanOption[]; 
+  options: AIPlanOption[];
   isFinal?: boolean;
+  isModification?: boolean;
+  modifications?: AIModification[];
 }
 
 // --- KEY MANAGEMENT ---
@@ -102,6 +116,98 @@ const getAIClient = (): GoogleGenAI | null => {
   const key = getStoredKey();
   if (!key) return null;
   return new GoogleGenAI({ apiKey: key });
+};
+
+// --- MODIFICATION DETECTION ---
+
+/**
+ * Detects if the prompt is asking to modify existing nodes (colors, shapes, labels)
+ * rather than creating new content.
+ */
+export const isModificationCommand = (prompt: string): boolean => {
+  const lowerPrompt = prompt.toLowerCase();
+
+  // Keywords indicating modification intent
+  const modificationKeywords = [
+    // Color related (PT-BR)
+    'mude a cor', 'mudar a cor', 'troque a cor', 'trocar a cor',
+    'altere a cor', 'alterar a cor', 'cor para', 'cores para',
+    'deixe', 'pinte', 'pintar', 'colorir', 'recolorir',
+    // Color related (EN)
+    'change color', 'change the color', 'set color', 'make it',
+    'turn', 'paint', 'recolor', 'color to', 'colors to',
+    // Style related (PT-BR)
+    'mude o estilo', 'mudar o estilo', 'troque o formato',
+    'altere a forma', 'formato para',
+    // Style related (EN)
+    'change shape', 'change the shape', 'set shape', 'shape to',
+    // General modification (PT-BR)
+    'modifique', 'modificar', 'atualize', 'atualizar',
+    // General modification (EN)
+    'modify', 'update', 'edit'
+  ];
+
+  // Check for modification keywords
+  const hasModificationKeyword = modificationKeywords.some(keyword =>
+    lowerPrompt.includes(keyword)
+  );
+
+  // Color names (PT-BR and EN)
+  const colorNames = [
+    // PT-BR
+    'azul', 'vermelho', 'verde', 'amarelo', 'roxo', 'rosa', 'laranja',
+    'ciano', 'magenta', 'preto', 'branco', 'cinza', 'violeta',
+    // EN
+    'blue', 'red', 'green', 'yellow', 'purple', 'pink', 'orange',
+    'cyan', 'magenta', 'black', 'white', 'gray', 'grey', 'violet'
+  ];
+
+  const mentionsColor = colorNames.some(color =>
+    lowerPrompt.includes(color)
+  );
+
+  // If mentions a color with context suggesting change
+  const changeIndicators = ['para', 'to', 'em', 'de', 'todos', 'all', 'cards', 'nodes', 'nós'];
+  const hasChangeIndicator = changeIndicators.some(indicator =>
+    lowerPrompt.includes(indicator)
+  );
+
+  return hasModificationKeyword || (mentionsColor && hasChangeIndicator);
+};
+
+/**
+ * Maps color names to hex values
+ */
+const COLOR_NAME_TO_HEX: Record<string, string> = {
+  // PT-BR
+  'azul': '#3B82F6',
+  'vermelho': '#ff5555',
+  'verde': '#50fa7b',
+  'amarelo': '#f1fa8c',
+  'roxo': '#bd93f9',
+  'rosa': '#ff79c6',
+  'laranja': '#ffb86c',
+  'ciano': '#8be9fd',
+  'magenta': '#D946EF',
+  'preto': '#282a36',
+  'branco': '#f8f8f2',
+  'cinza': '#6272a4',
+  'violeta': '#bd93f9',
+  // EN
+  'blue': '#3B82F6',
+  'red': '#ff5555',
+  'green': '#50fa7b',
+  'yellow': '#f1fa8c',
+  'purple': '#bd93f9',
+  'pink': '#ff79c6',
+  'orange': '#ffb86c',
+  'cyan': '#8be9fd',
+  // 'magenta' already defined in PT-BR section above
+  'black': '#282a36',
+  'white': '#f8f8f2',
+  'gray': '#6272a4',
+  'grey': '#6272a4',
+  'violet': '#bd93f9',
 };
 
 // --- SCIENTIFIC KNOWLEDGE BASE ---
@@ -455,4 +561,170 @@ export const generateMindMapStructure = async (
     console.error("Gemini AI Error:", error);
     handleGeminiError(error);
   }
+};
+
+/**
+ * Constructs the prompt for modifying existing nodes.
+ */
+const constructModificationPrompt = (
+  userRequest: string,
+  currentNodes: NodeData[],
+  language: string = 'en'
+): string => {
+  const nodesWithColors = currentNodes.map(n => ({
+    id: n.id,
+    label: n.label,
+    currentColor: n.color || '#6366f1',
+    currentShape: n.data?.shape || 'standard'
+  }));
+
+  return `
+    You are an **Expert Visual Designer** helping modify a mind map.
+
+    **TARGET LANGUAGE**: ${language.toUpperCase()}
+
+    **CURRENT NODES**:
+    ${JSON.stringify(nodesWithColors, null, 2)}
+
+    **USER REQUEST**: "${userRequest}"
+
+    **AVAILABLE COLORS** (use hex codes):
+    - Purple: #bd93f9
+    - Pink: #ff79c6
+    - Cyan: #8be9fd
+    - Green: #50fa7b
+    - Orange: #ffb86c
+    - Red: #ff5555
+    - Yellow: #f1fa8c
+    - Blue: #3B82F6
+    - Gray: #6272a4
+    - Dark Gray: #44475a
+    - Fuchsia: #D946EF
+
+    **AVAILABLE SHAPES**: standard, pill, square, soft, message, window, leaf_r, leaf_l, tech, bracket
+
+    **INSTRUCTIONS**:
+    1. Interpret the user's modification request
+    2. Apply changes to ALL relevant nodes (if user says "all nodes/cards", modify all)
+    3. If user specifies a color name, map it to the closest available hex color
+    4. Return modifications for each node that should be changed
+
+    **RESPONSE FORMAT** (JSON only):
+    {
+      "reasoning": "Brief explanation of what changes were made",
+      "modifications": [
+        {
+          "nodeId": "node_id_here",
+          "color": "#hex_color",  // Only include if color should change
+          "shape": "shape_name"   // Only include if shape should change
+        }
+      ]
+    }
+
+    **CRITICAL**:
+    - Include ALL nodes that should be modified
+    - Use exact node IDs from CURRENT NODES
+    - RETURN ONLY JSON. NO CONVERSATIONAL TEXT.
+  `;
+};
+
+/**
+ * Generates modifications for existing nodes based on user request.
+ */
+export const generateNodeModifications = async (
+  prompt: string,
+  currentNodes: NodeData[],
+  language: string = 'en'
+): Promise<AIModificationResponse> => {
+  const ai = getAIClient();
+  if (!ai) throw new Error("No API Key");
+
+  // Quick local parsing for simple color commands
+  const simpleColorMatch = parseSimpleColorCommand(prompt);
+  if (simpleColorMatch) {
+    // Apply to all nodes
+    return {
+      reasoning: `Cor alterada para ${simpleColorMatch} em todos os nodes`,
+      modifications: currentNodes.map(n => ({
+        nodeId: n.id,
+        color: simpleColorMatch
+      }))
+    };
+  }
+
+  const fullPrompt = constructModificationPrompt(prompt, currentNodes, language);
+
+  const responseSchema = {
+    type: Type.OBJECT,
+    properties: {
+      reasoning: { type: Type.STRING },
+      modifications: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            nodeId: { type: Type.STRING },
+            color: { type: Type.STRING },
+            shape: { type: Type.STRING, enum: ['standard', 'pill', 'square', 'soft', 'message', 'window', 'leaf_r', 'leaf_l', 'tech', 'bracket'] }
+          },
+          required: ["nodeId"]
+        }
+      }
+    },
+    required: ["reasoning", "modifications"]
+  };
+
+  try {
+    const response = await ai.models.generateContent({
+      model: TEXT_MODEL_NAME,
+      contents: fullPrompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: responseSchema,
+      },
+    });
+
+    const rawData = parseGeneratedJSON(response.text || "{}");
+
+    return {
+      reasoning: rawData.reasoning || '',
+      modifications: rawData.modifications || []
+    };
+  } catch (error) {
+    console.error("Gemini Modification Error:", error);
+    handleGeminiError(error);
+  }
+};
+
+/**
+ * Parses simple color commands without needing AI
+ * e.g., "mude a cor para azul" or "change color to blue"
+ */
+const parseSimpleColorCommand = (prompt: string): string | null => {
+  const lowerPrompt = prompt.toLowerCase();
+
+  for (const [colorName, hexValue] of Object.entries(COLOR_NAME_TO_HEX)) {
+    if (lowerPrompt.includes(colorName)) {
+      // Check if it's a simple "change to X" pattern
+      const changePatterns = [
+        `para ${colorName}`,
+        `to ${colorName}`,
+        `em ${colorName}`,
+        `de ${colorName}`,
+        colorName
+      ];
+
+      if (changePatterns.some(pattern => lowerPrompt.includes(pattern))) {
+        return hexValue;
+      }
+    }
+  }
+
+  // Check for hex color directly
+  const hexMatch = prompt.match(/#[0-9A-Fa-f]{6}/);
+  if (hexMatch) {
+    return hexMatch[0];
+  }
+
+  return null;
 };
