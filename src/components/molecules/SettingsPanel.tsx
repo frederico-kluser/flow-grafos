@@ -1,6 +1,6 @@
 
-import React, { useRef, useState, useEffect } from 'react';
-import { Upload, Download, RefreshCcw, X, Globe, Headphones, Music, Palette, PaintBucket, BrainCircuit, Key, ExternalLink, Trash2, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { RefreshCcw, X, Globe, Headphones, Music, Palette, PaintBucket, BrainCircuit, Key, ExternalLink, Trash2, CheckCircle2 } from 'lucide-react';
 import { Language } from '../../i18n/locales';
 import { ThemeName } from '../../hooks/useTheme';
 import { THEMES } from '../../features/graph/config/themes';
@@ -11,8 +11,6 @@ interface SettingsPanelProps {
   changeTheme: (theme: ThemeName) => void;
   showLofi: boolean;
   toggleLofi: () => void;
-  onUpload: (file: File) => void;
-  onDownload: () => void;
   onClose: () => void;
   currentLanguage: Language;
   onLanguageChange: (lang: Language) => void;
@@ -32,10 +30,9 @@ const CUSTOM_BG_PRESETS = [
 ];
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
-  currentTheme, changeTheme, showLofi, toggleLofi, onUpload, onDownload, onClose,
+  currentTheme, changeTheme, showLofi, toggleLofi, onClose,
   currentLanguage, onLanguageChange, t, currentBgColor, onBgColorChange
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   
   // --- AI KEY STATE ---
   const [keyInput, setKeyInput] = useState('');
@@ -89,12 +86,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         setLightBtnStyle({ transform: 'none', transition: 'all 0.3s ease' });
         localStorage.setItem(PRANK_KEY, 'true');
     }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) { onUpload(file); onClose(); }
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleSaveKey = () => {
@@ -311,24 +302,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     </button>
                   ))}
                </div>
-            </div>
-          </div>
-          
-          <div className="h-px bg-border" />
-          
-          {/* Project Management */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold text-secondary uppercase tracking-wider">{t('settings_project')}</h4>
-            <div className="grid grid-cols-2 gap-3">
-               <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept=".json" />
-              <button onClick={() => fileInputRef.current?.click()} className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border border-dashed border-border hover:border-accent hover:bg-surface-hover transition-all text-secondary hover:text-accent group">
-                <div className="p-2 bg-surface rounded-full text-accent group-hover:scale-110 transition-transform"><Upload size={20} /></div>
-                <span className="text-sm font-semibold">{t('settings_load')}</span>
-              </button>
-              <button onClick={() => { onDownload(); onClose(); }} className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border border-dashed border-border hover:border-green-500 hover:bg-surface-hover transition-all text-secondary hover:text-green-500 group">
-                <div className="p-2 bg-surface rounded-full text-green-500 group-hover:scale-110 transition-transform"><Download size={20} /></div>
-                <span className="text-sm font-semibold">{t('settings_save')}</span>
-              </button>
             </div>
           </div>
 

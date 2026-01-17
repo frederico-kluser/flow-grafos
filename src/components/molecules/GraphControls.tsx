@@ -16,13 +16,11 @@ interface GraphControlsProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetView: () => void;
-  onAutoLayout: () => void; 
-  onExportPDF: () => void; // New prop for PDF
-  onUpload: (file: File) => void;
-  onDownload: () => void;
+  onAutoLayout: () => void;
+  onExportPDF: () => void;
   currentBgColor: string | null | undefined;
   onBgColorChange: (color: string | null) => void;
-  
+
   // Language Support
   currentLanguage: Language;
   onLanguageChange: (lang: Language) => void;
@@ -32,7 +30,7 @@ interface GraphControlsProps {
 export const GraphControls: React.FC<GraphControlsProps> = ({
   currentTheme, changeTheme, showLofi, toggleLofi,
   canUndo, canRedo, onUndo, onRedo, onZoomIn, onZoomOut, onResetView, onAutoLayout, onExportPDF,
-  onUpload, onDownload, currentBgColor, onBgColorChange,
+  currentBgColor, onBgColorChange,
   currentLanguage, onLanguageChange, t
 }) => {
   const [showSettings, setShowSettings] = useState(false);
@@ -48,7 +46,6 @@ export const GraphControls: React.FC<GraphControlsProps> = ({
           <SettingsPanel
             currentTheme={currentTheme} changeTheme={changeTheme}
             showLofi={showLofi} toggleLofi={toggleLofi}
-            onUpload={onUpload} onDownload={onDownload}
             currentBgColor={currentBgColor} onBgColorChange={onBgColorChange} onClose={() => setShowSettings(false)}
             currentLanguage={currentLanguage} onLanguageChange={onLanguageChange} t={t}
           />
