@@ -17,6 +17,10 @@ Este guia documenta completamente o formato JSON utilizado pelo FlowGraph para s
 5. [Receitas Comuns](#5-receitas-comuns)
 6. [Validação](#6-validação)
 7. [Dicas de Edição](#7-dicas-de-edição)
+8. [Integração com IA (Gemini)](#8-integração-com-ia-gemini)
+9. [Atalhos de Teclado](#9-atalhos-de-teclado)
+10. [Algoritmos de Layout](#10-algoritmos-de-layout)
+11. [Performance e Limites](#11-performance-e-limites)
 
 ---
 
@@ -246,6 +250,88 @@ interface ChecklistItem {
 | Pink | `#ec4899` | Criativo |
 | Orange | `#f97316` | Importante |
 | Cyan | `#06b6d4` | Técnico |
+
+### 3.11 Paleta Dracula (Tema Padrão)
+
+O FlowGraph usa o tema Dracula como paleta padrão. Estas são as cores oficiais:
+
+| Nome | Hex | Uso |
+|------|-----|-----|
+| Purple (Primary) | `#bd93f9` | Destaque principal |
+| Pink | `#ff79c6` | Conceitos criativos |
+| Cyan | `#8be9fd` | Informações técnicas |
+| Green | `#50fa7b` | Sucesso/Positivo |
+| Orange | `#ffb86c` | Alertas/Importante |
+| Red | `#ff5555` | Erros/Urgente |
+| Yellow | `#f1fa8c` | Destaques/Atenção |
+| Comment (Blue Gray) | `#6272a4` | Secundário/Neutro |
+| Current Line | `#44475a` | Background escuro |
+| Background | `#282a36` | Fundo muito escuro |
+| Foreground | `#f8f8f2` | Texto claro |
+
+### 3.12 Temas Disponíveis
+
+O editor suporta múltiplos temas visuais. Cada tema define cores de fundo, acento e borda:
+
+| ID do Tema | Nome | Fundo | Acento | Secundário |
+|------------|------|-------|--------|------------|
+| `flowgraph` | Flow Default | `#0f172a` | `#6366f1` | `#94a3b8` |
+| `dracula` | Dracula | `#282a36` | `#ff79c6` | `#bd93f9` |
+| `monokai` | Monokai | `#272822` | `#a6e22e` | `#f92672` |
+| `nord` | Nord | `#2e3440` | `#88c0d0` | `#d8dee9` |
+| `solarized` | Solarized | `#002b36` | `#b58900` | `#839496` |
+| `gruvbox` | Gruvbox | `#282828` | `#fe8019` | `#ebdbb2` |
+| `cyberpunk` | Cyberpunk | `#000000` | `#ff0055` | `#ffee00` |
+| `light` | Light | `#f8fafc` | `#3b82f6` | `#0f172a` |
+
+**Nota:** O tema afeta a interface, mas você pode definir `config.backgroundColor` no JSON para sobrescrever a cor de fundo do canvas.
+
+### 3.13 Nomes de Cores para Comandos por Voz/IA
+
+O FlowGraph suporta comandos de voz e IA em Português e Inglês. Use estes nomes de cores em prompts:
+
+**Português:**
+
+| Nome da Cor | Hex |
+|-------------|-----|
+| azul | `#3B82F6` |
+| vermelho | `#ff5555` |
+| verde | `#50fa7b` |
+| amarelo | `#f1fa8c` |
+| roxo | `#bd93f9` |
+| rosa | `#ff79c6` |
+| laranja | `#ffb86c` |
+| ciano | `#8be9fd` |
+| magenta | `#D946EF` |
+| preto | `#282a36` |
+| branco | `#f8f8f2` |
+| cinza | `#6272a4` |
+| violeta | `#bd93f9` |
+
+**English:**
+
+| Color Name | Hex |
+|------------|-----|
+| blue | `#3B82F6` |
+| red | `#ff5555` |
+| green | `#50fa7b` |
+| yellow | `#f1fa8c` |
+| purple | `#bd93f9` |
+| pink | `#ff79c6` |
+| orange | `#ffb86c` |
+| cyan | `#8be9fd` |
+| black | `#282a36` |
+| white | `#f8f8f2` |
+| gray/grey | `#6272a4` |
+| violet | `#bd93f9` |
+
+**Exemplos de comandos:**
+```
+PT: "mude a cor para azul"
+PT: "pinte todos os cards de verde"
+EN: "change color to blue"
+EN: "make all nodes red"
+```
 
 ---
 
@@ -907,6 +993,173 @@ Ou configure no `settings.json` do VS Code:
 
 ---
 
+## 8. Integração com IA (Gemini)
+
+O FlowGraph usa o Google Gemini AI para gerar mapas mentais automaticamente. Esta seção explica como o JSON é gerado e como a IA processa comandos.
+
+### 8.1 Arquitetura Cognitiva
+
+A IA usa princípios de ciência cognitiva para estruturar mapas:
+
+| Teoria | Aplicação |
+|--------|-----------|
+| **Dual Coding (Paivio)** | Combina texto com imagens icônicas para melhorar retenção |
+| **Cognitive Load (Sweller)** | Máximo de 5-7 itens por nó pai |
+| **Gestalt** | Usa cores e formas consistentes por ramo semântico |
+| **Radial (Buzan)** | Mapas novos usam estrutura radial com 3-5 ramos principais |
+| **Hierárquico (Novak)** | Expansão de tópicos específicos usa hierarquia |
+
+### 8.2 Formato de Resposta da IA
+
+Quando a IA gera um mapa, retorna JSON neste formato:
+
+```typescript
+interface AIGeneratedMap {
+  question: string;      // Explicação científica da estrutura
+  visualTheme: string;   // Estilo artístico para imagens
+  options: [{
+    label: string;       // Nome da opção
+    reasoning: string;   // Justificativa cognitiva
+    nodes: Array<{
+      id: string;
+      label: string;
+      description: string;  // Markdown obrigatório
+      color: string;        // Hex code
+      shape: NodeShape;
+      imagePrompt?: string; // Para geração de imagem
+    }>;
+    edges: Array<{
+      source: string;
+      target: string;
+      direction: "left" | "right" | "top" | "bottom";
+    }>;
+  }];
+}
+```
+
+### 8.3 Comandos de Modificação
+
+A IA reconhece comandos para modificar nós existentes:
+
+**Palavras-chave de modificação:**
+
+| Português | Inglês |
+|-----------|--------|
+| mude a cor | change color |
+| troque a cor | change the color |
+| altere a forma | change shape |
+| pinte | paint |
+| colorir | recolor |
+| modifique | modify |
+| atualize | update |
+
+**Exemplo de resposta de modificação:**
+
+```json
+{
+  "reasoning": "Cor alterada para azul em todos os nodes",
+  "modifications": [
+    { "nodeId": "node1", "color": "#3B82F6" },
+    { "nodeId": "node2", "color": "#3B82F6" }
+  ]
+}
+```
+
+### 8.4 Geração de Imagens
+
+A IA pode gerar imagens icônicas para nós usando `imagePrompt`:
+
+```json
+{
+  "data": {
+    "imageUrl": "data:image/png;base64,..."
+  }
+}
+```
+
+**Regras de geração:**
+- Apenas ~20% dos nós devem ter imagens (evita sobrecarga)
+- Prioridade: Tópico central > Categorias principais > Exemplos concretos
+- Estilo: Ícones minimalistas, fundo branco/transparente
+
+### 8.5 Modo Manual (Sem API Key)
+
+Se você não tem uma API Key do Gemini, o FlowGraph gera um prompt para usar em:
+- ChatGPT
+- Claude
+- DeepSeek
+- Outros LLMs
+
+O prompt gerado segue o mesmo schema e pode ser importado de volta ao FlowGraph.
+
+---
+
+## 9. Atalhos de Teclado
+
+Para edição rápida via interface:
+
+| Atalho | Ação |
+|--------|------|
+| `Tab` | Criar nó filho (à direita do selecionado) |
+| `Enter` | Criar nó irmão (abaixo do atual) |
+| `Delete` / `Backspace` | Deletar nós/conexões selecionadas |
+| `Ctrl+Z` / `Cmd+Z` | Desfazer |
+| `Ctrl+Y` / `Cmd+Y` | Refazer |
+| `Ctrl+Shift+Z` | Refazer (alternativo) |
+| `Ctrl+C` / `Cmd+C` | Copiar nós selecionados |
+| `Ctrl+V` / `Cmd+V` | Colar nós (com offset) |
+
+---
+
+## 10. Algoritmos de Layout
+
+### 10.1 Layout Automático
+
+O FlowGraph usa um algoritmo de layout balanceado:
+
+```
+HORIZONTAL_GAP = 300px   // Distância pai→filho horizontal
+VERTICAL_GAP = 50px      // Distância mínima entre irmãos
+ROOT_MARGIN = 100px      // Espaço extra ao redor da raiz
+```
+
+**Processo:**
+1. Identifica nó raiz (ID "root" ou primeiro sem conexões de entrada)
+2. Divide filhos em ramos esquerdo e direito para balanceamento
+3. Calcula espaço vertical necessário para subárvores
+4. Posiciona nós evitando sobreposição
+5. Nós órfãos são empilhados abaixo
+
+### 10.2 Posicionamento Inteligente
+
+Ao criar nós via atalhos, posições são calculadas automaticamente:
+
+```typescript
+findSmartPosition(allNodes, parentNode, side)
+// Retorna {x, y} otimizado evitando colisões
+// side: 'left' | 'right' | 'top' | 'bottom'
+```
+
+---
+
+## 11. Performance e Limites
+
+| Métrica | Recomendado | Máximo |
+|---------|-------------|--------|
+| Número de nós | ~500 | ~1000 |
+| Número de conexões | ~1000 | ~2000 |
+| Zoom mínimo | 0.5x | 0.1x |
+| Zoom máximo | 2x | 5x |
+| Largura do nó | 100-400px | 50-1000px |
+| Altura do nó | 50-300px | 30-1000px |
+
+**Otimizações:**
+- Auto-save com debounce de 1 segundo
+- Histórico de undo/redo baseado em snapshots
+- Renderização apenas de nós visíveis no viewport
+
+---
+
 ## Apêndice A: Template Vazio
 
 ```json
@@ -944,12 +1197,42 @@ Ou configure no `settings.json` do VS Code:
 
 ## Apêndice C: Referências
 
-- Código fonte: `src/features/graph/types.ts`
-- Validação: `src/utils/validation.ts`
-- Persistência: `src/shared/utils/persistence.ts`
+- Tipos: `src/features/graph/types.ts`
 - Formas: `src/features/graph/config/shapes.ts`
 - Temas: `src/features/graph/config/themes.ts`
+- Cores: `src/shared/utils/color.ts`
+- IA/Gemini: `src/features/ai/gemini.ts`
+- Persistência: `src/shared/utils/persistence.ts`
+- Schema JSON: `docs/flowgraph.schema.json`
+- Layout: `src/features/graph/layout/`
 
 ---
 
-*Este guia foi gerado automaticamente a partir da análise do código fonte do FlowGraph.*
+## Apêndice D: Arquitetura do Projeto
+
+```
+src/
+├── features/
+│   ├── graph/
+│   │   ├── types.ts          # Tipos NodeData, EdgeData, FlowProject
+│   │   ├── config/
+│   │   │   ├── shapes.ts     # 10 formas de nós disponíveis
+│   │   │   └── themes.ts     # 8 temas de cores
+│   │   └── layout/           # Algoritmos de posicionamento
+│   └── ai/
+│       └── gemini.ts         # Integração Google Gemini
+├── shared/
+│   └── utils/
+│       ├── color.ts          # Paleta Dracula, utilitários de cor
+│       ├── persistence.ts    # IndexedDB, import/export
+│       └── id-generator.ts   # Geração de IDs únicos
+└── components/               # Componentes React
+docs/
+├── flowgraph.schema.json     # Schema para validação JSON
+├── JSON_FORMAT_GUIDE.md      # Este documento
+└── JSON_SCHEMA.md            # Documentação legada
+```
+
+---
+
+*Tutorial atualizado em Janeiro 2026. Versão do formato: 1.0.0*

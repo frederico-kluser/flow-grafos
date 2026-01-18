@@ -79,6 +79,12 @@ npm start
 4.  **AI:** Use the sparkly input bar at the bottom to ask for a structure (e.g., "Plan a marketing strategy for a coffee shop").
 5.  **Save:** Click the folder icon to manage your projects. Download `.json` backups to keep your data safe forever.
 
+### 📁 Power Users: JSON Manipulation
+
+For advanced users who want to create or manipulate mind maps programmatically:
+*   **[JSON Format Guide](docs/JSON_FORMAT_GUIDE.md)** - Complete technical reference for the FlowProject JSON format
+*   **[JSON Schema](docs/flowgraph.schema.json)** - Validate your JSON files with IDE autocomplete support
+
 ---
 
 ## 🤝 Contributing
