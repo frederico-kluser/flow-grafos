@@ -88,6 +88,23 @@ This project belongs to everyone. We welcome contributions of all kinds:
 *   💡 **Feature Ideas:** What would make your thinking process better?
 *   💻 **Code:** Pull requests are highly encouraged!
 
+## 📚 Technical Documentation
+
+For power users who want to create mind maps by directly manipulating JSON files:
+
+*   **[JSON Mind Map Tutorial](docs/JSON-MINDMAP-TUTORIAL.md)** - Complete technical guide covering:
+    *   Full JSON schema specification
+    *   All 10 node shapes (standard, pill, tech, etc.)
+    *   Color system and theme integration
+    *   Checklists, Markdown descriptions, and images
+    *   Edge connections and handle positioning
+    *   Practical examples from minimal to advanced
+    *   Troubleshooting and best practices
+
+*   **[JSON Schema](docs/flowgraph.schema.json)** - Validate your JSON files with the official schema
+
+---
+
 ## 📄 License
 
 Distributed under the **MIT License**. See `LICENSE` for more information.
