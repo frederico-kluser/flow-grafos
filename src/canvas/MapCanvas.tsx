@@ -12,6 +12,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { useEffect, useMemo } from 'react';
 import type { ConceptNode } from '../core/types';
+import { useChatStore } from '../store/useChatStore';
 import { useMapStore } from '../store/useMapStore';
 import { ConceptEdgeView, type ConceptFlowEdge } from './ConceptEdgeView';
 import { ConceptNodeView, type ConceptFlowNode } from './ConceptNodeView';
@@ -52,8 +53,10 @@ function CanvasInner() {
   const lastAddedIds = useMapStore((s) => s.lastAddedIds);
   const animatingLayout = useMapStore((s) => s.animatingLayout);
   const selectNode = useMapStore((s) => s.selectNode);
+  const setPanelTab = useMapStore((s) => s.setPanelTab);
   const setNodePosition = useMapStore((s) => s.setNodePosition);
   const applyPatch = useMapStore((s) => s.applyPatch);
+  const setScope = useChatStore((s) => s.setScope);
 
   // Focus + context: nó selecionado + vizinhos de 1 salto ficam nítidos
   const highlighted = useMemo(() => {
@@ -123,6 +126,11 @@ function CanvasInner() {
         onNodesChange={onNodesChange}
         onConnect={onConnect}
         onNodeClick={(_, node) => selectNode(node.id)}
+        onNodeDoubleClick={(_, node) => {
+          selectNode(node.id);
+          setScope(node.id);
+          setPanelTab('chat');
+        }}
         onPaneClick={() => selectNode(null)}
         fitView
         minZoom={0.15}

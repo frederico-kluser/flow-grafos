@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { MapCanvas } from './canvas/MapCanvas';
+import { flushPendingSaves } from './db/repo';
 import { useChatStore } from './store/useChatStore';
 import { useMapStore } from './store/useMapStore';
 import { SettingsModal } from './ui/SettingsModal';
@@ -62,6 +63,11 @@ export default function App() {
       if (id) void loadForMap(id);
     });
   }, [init, loadForMap]);
+
+  useEffect(() => {
+    window.addEventListener('beforeunload', flushPendingSaves);
+    return () => window.removeEventListener('beforeunload', flushPendingSaves);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

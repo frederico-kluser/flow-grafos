@@ -54,19 +54,28 @@ export async function saveProject(project: MapProject): Promise<void> {
   await db.projects.put({ ...project, lastModified: Date.now() });
 }
 
-const pendingSaves = new Map<string, ReturnType<typeof setTimeout>>();
+const pendingSaves = new Map<string, { timer: ReturnType<typeof setTimeout>; project: MapProject }>();
 
 /** Autosave com debounce de 1s por mapa (padrão herdado do app legado). */
 export function saveProjectDebounced(project: MapProject, delayMs = 1000): void {
   const existing = pendingSaves.get(project.id);
-  if (existing) clearTimeout(existing);
-  pendingSaves.set(
-    project.id,
-    setTimeout(() => {
+  if (existing) clearTimeout(existing.timer);
+  pendingSaves.set(project.id, {
+    project,
+    timer: setTimeout(() => {
       pendingSaves.delete(project.id);
       void saveProject(project);
     }, delayMs),
-  );
+  });
+}
+
+/** Persiste imediatamente qualquer save pendente (beforeunload). */
+export function flushPendingSaves(): void {
+  for (const { timer, project } of pendingSaves.values()) {
+    clearTimeout(timer);
+    void saveProject(project);
+  }
+  pendingSaves.clear();
 }
 
 export async function renameMap(id: string, name: string): Promise<void> {
@@ -74,9 +83,9 @@ export async function renameMap(id: string, name: string): Promise<void> {
 }
 
 export async function deleteMap(id: string): Promise<void> {
-  const timer = pendingSaves.get(id);
-  if (timer) {
-    clearTimeout(timer);
+  const pending = pendingSaves.get(id);
+  if (pending) {
+    clearTimeout(pending.timer);
     pendingSaves.delete(id);
   }
   await db.transaction('rw', db.projects, db.events, db.messages, async () => {
@@ -160,7 +169,7 @@ export async function importMapBundle(raw: unknown): Promise<MapProject> {
 
 /** Apaga TODOS os dados do app (zona de perigo das configurações). */
 export async function wipeAllData(): Promise<void> {
-  for (const timer of pendingSaves.values()) clearTimeout(timer);
+  for (const { timer } of pendingSaves.values()) clearTimeout(timer);
   pendingSaves.clear();
   await db.transaction('rw', db.projects, db.events, db.messages, async () => {
     await db.projects.clear();
