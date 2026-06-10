@@ -197,7 +197,12 @@ export function applyOps(
         applied.push({ ...op, id });
         inverse.push({ op: 'set_node_fields', id, fields: { status: node.status } });
         events.push({
-          type: op.status === 'mastered' ? 'node.mastered' : 'node.status_changed',
+          type:
+            node.status === 'suggested'
+              ? 'suggestion.accepted'
+              : op.status === 'mastered'
+                ? 'node.mastered'
+                : 'node.status_changed',
           payload: { nodeId: id, label: node.label, from: node.status, to: op.status },
         });
         break;
@@ -245,7 +250,10 @@ export function applyOps(
         nodes.delete(id);
         applied.push({ ...op, id });
         inverse.push({ op: 'restore_node', node, edges: removedEdges });
-        events.push({ type: 'node.deleted', payload: { nodeId: id, label: node.label } });
+        events.push({
+          type: node.status === 'suggested' ? 'suggestion.dismissed' : 'node.deleted',
+          payload: { nodeId: id, label: node.label },
+        });
         break;
       }
 
