@@ -1,0 +1,146 @@
+@import 'tailwindcss';
+
+/* Temas via CSS vars (padrão herdado do app legado, simplificado p/ claro + escuro) */
+:root {
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f1f5f9;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --border-color: #e2e8f0;
+}
+
+[data-theme='dark'] {
+  --bg-canvas: #0f172a;
+  --bg-surface: #1e293b;
+  --bg-surface-hover: #334155;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --border-color: #334155;
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-hover: var(--bg-surface-hover);
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-border: var(--border-color);
+  --color-status-new: #60a5fa;
+  --color-status-learning: #f59e0b;
+  --color-status-mastered: #10b981;
+  --color-status-suggested: #a78bfa;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Entrada escalonada de nós novos */
+@keyframes node-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.node-enter {
+  animation: node-enter 350ms ease-out backwards;
+}
+
+/* Transição suave apenas durante relayout programático (nunca durante drag) */
+.layout-animating .react-flow__node {
+  transition: transform 400ms ease;
+}
+
+/* Focus + context: esmaece nós/arestas fora da vizinhança do selecionado */
+.dimmed {
+  opacity: 0.25;
+  transition: opacity 200ms ease;
+}
+
+/* Markdown (portado do legado, enxuto) */
+.markdown-body {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3 {
+  margin: 16px 0 8px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.markdown-body h1 {
+  font-size: 1.4em;
+}
+.markdown-body h2 {
+  font-size: 1.2em;
+}
+.markdown-body h3 {
+  font-size: 1.05em;
+}
+.markdown-body p {
+  margin: 8px 0;
+}
+.markdown-body ul,
+.markdown-body ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.markdown-body li {
+  margin: 2px 0;
+}
+.markdown-body a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.markdown-body a:hover {
+  text-decoration: underline;
+}
+.markdown-body blockquote {
+  margin: 8px 0;
+  padding: 0 1em;
+  color: var(--text-secondary);
+  border-left: 3px solid var(--border-color);
+}
+.markdown-body code {
+  padding: 0.2em 0.4em;
+  font-size: 85%;
+  background-color: var(--bg-surface-hover);
+  border-radius: 6px;
+}
+.markdown-body pre {
+  padding: 12px;
+  overflow: auto;
+  font-size: 85%;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+.markdown-body pre code {
+  background: none;
+  padding: 0;
+}
+.markdown-body table th,
+.markdown-body table td {
+  padding: 6px 13px;
+  border: 1px solid var(--border-color);
+}

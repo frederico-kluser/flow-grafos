@@ -1,17 +1,7 @@
-import React from 'react';
-import { GraphEditor } from './features/graph/GraphEditor';
-
-/**
- * Root Application component.
- */
-function App() {
+export default function App() {
   return (
-    // bg-canvas uses var(--bg-canvas) defined in index.html
-    // text-primary uses var(--text-primary)
-    <div className="w-full h-screen bg-canvas text-primary transition-colors duration-300">
-      <GraphEditor />
+    <div className="flex h-screen items-center justify-center bg-canvas text-primary">
+      Mapa Vivo
     </div>
   );
 }
-
-export default App;
