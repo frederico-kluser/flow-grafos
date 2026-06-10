@@ -46,6 +46,8 @@ interface MapState {
   deleteMap: (id: string) => Promise<void>;
 
   applyPatch: (ops: GraphOp[], origin: PatchOrigin) => { applied: GraphOp[]; errors: string[] };
+  /** Registra um evento de trajetória (chat, revisão, propostas…). */
+  logEvent: (type: LearningEvent['type'], payload: Record<string, unknown>) => void;
   undo: () => void;
   redo: () => void;
   setNodePosition: (id: string, position: { x: number; y: number }) => void;
@@ -233,6 +235,10 @@ export const useMapStore = create<MapState>((set, get) => {
       if (!isHistory) logEvents(result.events);
       persist();
       return { applied: result.applied, errors: result.errors };
+    },
+
+    logEvent: (type, payload) => {
+      logEvents([{ type, payload }]);
     },
 
     undo: () => {

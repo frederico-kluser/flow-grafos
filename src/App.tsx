@@ -1,21 +1,81 @@
-import { useEffect } from 'react';
+import { Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { MapCanvas } from './canvas/MapCanvas';
+import { useChatStore } from './store/useChatStore';
 import { useMapStore } from './store/useMapStore';
+import { SettingsModal } from './ui/SettingsModal';
+import { TopBar } from './ui/TopBar';
+import { SidePanel } from './ui/panel/SidePanel';
 
-/** Shell provisório do M5 — TopBar/painéis reais chegam nos próximos marcos. */
+function EmptyState() {
+  const createMap = useMapStore((s) => s.createMap);
+  const loadForMap = useChatStore((s) => s.loadForMap);
+  const [topic, setTopic] = useState('');
+
+  const handleCreate = async () => {
+    if (!topic.trim()) return;
+    const id = await createMap(topic.trim(), topic.trim());
+    await loadForMap(id);
+  };
+
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+      <h1 className="text-2xl font-semibold text-primary">O que você quer aprender?</h1>
+      <p className="max-w-md text-sm text-secondary">
+        Cada assunto vira um mapa vivo: converse com o tutor, veja o mapa crescer com a conversa,
+        clique nos nós para aprofundar e revise no momento certo.
+      </p>
+      <div className="flex w-full max-w-md gap-2">
+        <input
+          autoFocus
+          className="flex-1 rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-primary outline-none placeholder:text-secondary focus:border-accent"
+          placeholder="ex.: Fotossíntese, Revolução Francesa, Transformers…"
+          value={topic}
+          onChange={(e) => setTopic(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void handleCreate();
+          }}
+        />
+        <button
+          className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-40"
+          disabled={!topic.trim()}
+          onClick={() => void handleCreate()}
+        >
+          <Plus size={15} /> Criar mapa
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const ready = useMapStore((s) => s.ready);
   const mapId = useMapStore((s) => s.mapId);
   const init = useMapStore((s) => s.init);
-  const createMap = useMapStore((s) => s.createMap);
-  const relayoutAll = useMapStore((s) => s.relayoutAll);
   const undo = useMapStore((s) => s.undo);
   const redo = useMapStore((s) => s.redo);
-  const applyPatch = useMapStore((s) => s.applyPatch);
+  const loadForMap = useChatStore((s) => s.loadForMap);
 
   useEffect(() => {
-    void init();
-  }, [init]);
+    void init().then(() => {
+      const id = useMapStore.getState().mapId;
+      if (id) void loadForMap(id);
+    });
+  }, [init, loadForMap]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
 
   if (!ready) {
     return (
@@ -25,57 +85,24 @@ export default function App() {
     );
   }
 
-  const seedPatch = () => {
-    applyPatch(
-      [
-        { op: 'add_node', id: 'n-foto', label: 'Fotossíntese', summary: 'Conversão de luz em energia química' },
-        { op: 'add_node', label: 'Fase Clara', summary: 'Ocorre nos tilacoides', parentId: 'n-foto', status: 'learning' },
-        { op: 'add_node', id: 'n-calvin', label: 'Ciclo de Calvin', summary: 'Fixação de carbono no estroma', parentId: 'n-foto' },
-        { op: 'suggest_node', label: 'Fotorrespiração', summary: 'Processo concorrente', parentId: 'n-foto', reason: 'Lacuna comum ao estudar fotossíntese' },
-        { op: 'add_edge', source: 'n-fase-clara', target: 'n-calvin', kind: 'crosslink', label: 'fornece ATP para' },
-      ],
-      'ai',
-    );
-  };
-
   return (
     <div className="flex h-screen flex-col bg-canvas text-primary">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
-        <span className="font-semibold">Mapa Vivo</span>
-        <div className="flex-1" />
+      <TopBar />
+      <main className="flex min-h-0 flex-1">
         {mapId ? (
           <>
-            <button className="rounded bg-surface-hover px-2 py-1 text-sm" onClick={seedPatch}>
-              patch de teste
-            </button>
-            <button className="rounded bg-surface-hover px-2 py-1 text-sm" onClick={undo}>
-              ↶
-            </button>
-            <button className="rounded bg-surface-hover px-2 py-1 text-sm" onClick={redo}>
-              ↷
-            </button>
-            <button className="rounded bg-surface-hover px-2 py-1 text-sm" onClick={relayoutAll}>
-              Reorganizar
-            </button>
+            <div className="min-w-0 flex-1">
+              <MapCanvas />
+            </div>
+            <SidePanel />
           </>
         ) : (
-          <button
-            className="rounded bg-accent px-3 py-1 text-sm text-white hover:bg-accent-hover"
-            onClick={() => void createMap('Fotossíntese', 'fotossíntese')}
-          >
-            Criar mapa de teste
-          </button>
-        )}
-      </header>
-      <main className="min-h-0 flex-1">
-        {mapId ? (
-          <MapCanvas />
-        ) : (
-          <div className="flex h-full items-center justify-center text-secondary">
-            Crie um mapa para começar.
+          <div className="flex-1">
+            <EmptyState />
           </div>
         )}
       </main>
+      <SettingsModal />
     </div>
   );
 }
